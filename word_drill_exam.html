@@ -504,7 +504,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.3.0';
+  const APP_VERSION = 'v1.4.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -918,11 +918,11 @@
         <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>🔊 重读单词</td></tr>
         <tr><td><kbd>Tab</kbd></td><td>⏭️ 跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
         <tr><td><kbd>,</kbd></td><td>📌 收入生词本</td><td><kbd>/</kbd></td><td>💡 开关首字母提示</td></tr>
-        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>输入中：移动光标改字母<br>其他时：上一词 / 下一词</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>看中文 / 听音 / 随机</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>输入中：移动光标改字母<br>其他时：上一词 / 下一词</td><td><kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>任何时候强制跳词<br>（⌘ / Shift / Alt 同效）</td></tr>
         <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
       </table>
       <p style="line-height:1.7;color:var(--text-secondary);">沉浸节奏示例：<kbd>Space</kbd> 听音 → 拼写 → <kbd>Enter</kbd> 判题 → 错了 <kbd>,</kbd> 收生词 → <kbd>Enter</kbd> 下一题；没记住的词 <kbd>←</kbd> 退回再拼一遍。</p>
-      <p style="line-height:1.7;color:var(--text-secondary);">改错字母：输入中按 <kbd>←</kbd> 把光标移到要改的位置，敲新字母直接覆写；<kbd>⌫</kbd> 清掉光标左边一格；想回上一词先 <kbd>Esc</kbd> 清空再按 <kbd>←</kbd>。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);">改错字母：输入中按 <kbd>←</kbd> 把光标移到要改的位置，敲新字母直接覆写；<kbd>⌫</kbd> 清掉光标左边一格；输入到一半想跳词，按 <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 直接走。</p>
 
       <h3 style="margin:14px 0 6px;">📕 错题本 / 📗 生词本 / 复习</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">答错自动进错题本；<kbd>,</kbd> 或"📌 生词"手动收藏。点击底部"📚 复习错题+生词"只刷这些词。词条点击可发音，✕ 可移除。</p>
@@ -967,6 +967,8 @@
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();
       const d = e.key==='ArrowLeft' ? -1 : 1;
+      // 带修饰键（Ctrl/⌘/Shift/Alt）：任何时候都强制跳词，输入到一半也能走
+      if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey){ navWord(d); return; }
       const typed = userInput.filter(Boolean).length > (hintEnabled ? 1 : 0);
       if(!isAnswered && typed){
         // 输入中：移动光标，定位到要改的字母，直接敲新字母覆写
