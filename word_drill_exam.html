@@ -417,7 +417,10 @@
 <div class="container">
   <div style="display:flex; justify-content:space-between; align-items:center;">
     <h1>托福/雅思刷词工具</h1>
-    <button id="darkModeToggle" class="dark-toggle" title="切换深色模式">🌓</button>
+    <div style="display:flex; gap:2px;">
+      <button id="helpBtn" class="dark-toggle" title="使用帮助 (?)">❓</button>
+      <button id="darkModeToggle" class="dark-toggle" title="切换深色模式">🌓</button>
+    </div>
   </div>
 
   <div class="top-controls">
@@ -501,7 +504,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.1.0';
+  const APP_VERSION = 'v1.2.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -893,11 +896,23 @@
   });
   if(localStorage.getItem('darkMode')==='true') document.body.classList.add('dark');
 
-  // 快捷键帮助
+  // 使用帮助（标题栏 ❓ 或按 ? 打开）
   function showHelp(){
     const modal = document.createElement('div'); modal.className='modal';
-    modal.innerHTML = `<div class="modal-content"><h2>⌨️ 快捷键</h2>
-      <table style="width:100%;line-height:2.2;border-collapse:collapse;margin-top:10px;">
+    modal.innerHTML = `<div class="modal-content" style="max-height:85vh;overflow-y:auto;max-width:560px;">
+      <h2>❓ 使用帮助 <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:400;">${APP_VERSION}</span></h2>
+
+      <h3 style="margin:14px 0 6px;">🚀 快速开始</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">顶部选择 <strong>考试</strong>（雅思 / 托福）和 <strong>词频档</strong>，根据中文释义或发音拼出单词，回车判题、再回车下一题。所有进度自动保存在浏览器里，关页面不丢。</p>
+
+      <h3 style="margin:14px 0 6px;">📚 词库与词频分档</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">雅思 6487 词 / 托福 12172 词，由 ECDICT 考试标签与有道、新东方词书取并集而成，带音标、释义、例句。按 COCA 当代语料库词频排名分三档：<strong>高频·必背</strong>（≤5000，优先刷）、<strong>中频·进阶</strong>（≤15000）、<strong>低频·冲高</strong>（>15000，冲高分用）。切换考试或档位不会丢失错题本和生词本。</p>
+
+      <h3 style="margin:14px 0 6px;">🎯 三种练习模式</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);"><strong>📖 看中文</strong>：根据中文释义拼写；<strong>🔊 听音</strong>：只听发音拼写（更接近听力考试）；<strong>🎲 随机</strong>：每题随机二选一。</p>
+
+      <h3 style="margin:14px 0 6px;">⌨️ 快捷键（全程不用鼠标）</h3>
+      <table style="width:100%;line-height:2.2;border-collapse:collapse;">
         <tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>拼写字母</td><td><kbd>⌫</kbd></td><td>删一个字母</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>🔊 重读单词</td></tr>
         <tr><td><kbd>Tab</kbd></td><td>⏭️ 跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
@@ -905,9 +920,22 @@
         <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>上一词 / 下一词</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>看中文 / 听音 / 随机</td></tr>
         <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
       </table>
+      <p style="line-height:1.7;color:var(--text-secondary);">沉浸节奏示例：<kbd>Space</kbd> 听音 → 拼写 → <kbd>Enter</kbd> 判题 → 错了 <kbd>,</kbd> 收生词 → <kbd>Enter</kbd> 下一题；没记住的词 <kbd>←</kbd> 退回再拼一遍。</p>
+
+      <h3 style="margin:14px 0 6px;">📕 错题本 / 📗 生词本 / 复习</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">答错自动进错题本；<kbd>,</kbd> 或"📌 生词"手动收藏。点击底部"📚 复习错题+生词"只刷这些词。词条点击可发音，✕ 可移除。</p>
+
+      <h3 style="margin:14px 0 6px;">🧰 其他功能</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">
+      <strong>💡 提示</strong>：预填首字母；<strong>⏱️ 计时</strong>：限时作答，超时判错；<strong>🎯 每日目标</strong>：默认 50 词，⚙️ 可改，达标弹窗庆祝；<strong>📋 侧边栏</strong>（右上角）：搜索全部词汇并跳转，✗ 错过 / ★ 生词 / ○ 未标记；<strong>🌓</strong>：深色模式。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
+
+      <h3 style="margin:14px 0 6px;">ℹ️ 数据来源</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">词表标注：ECDICT（开源英汉词典数据库）；例句与词根记忆：有道 / 新东方词书；词频：COCA 当代美国英语语料库排名。仅供个人学习使用。</p>
+
       <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">知道了<kbd style="background:rgba(255,255,255,0.25);color:white;border-color:transparent;">Esc</kbd></button></div>`;
     document.body.appendChild(modal);
   }
+  document.getElementById('helpBtn').addEventListener('click', showHelp);
 
   // 键盘事件：拼写键位（A–Z）之外的键全部复用为快捷键，全程无需鼠标
   document.addEventListener('keydown', e=>{
