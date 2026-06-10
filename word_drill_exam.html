@@ -501,7 +501,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.0.0';
+  const APP_VERSION = 'v1.1.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -839,6 +839,13 @@
     loadNextWord();
   }
 
+  // 左右自由浏览：回看上一词 / 前进下一词，首尾循环，不打乱顺序
+  function navWord(delta){
+    if(shuffledWords.length===0) return;
+    currentIndex = (currentIndex + delta + shuffledWords.length) % shuffledWords.length;
+    loadNextWord();
+  }
+
   addNewWordBtn.addEventListener('click', ()=>{
     if(!currentWord) return;
     if(!newWordBook.some(w=>w.id===currentWord.id)){ newWordBook.push(currentWord); updateNewWordBookUI(); saveState(); updateSidebar(); }
@@ -895,7 +902,8 @@
         <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>🔊 重读单词</td></tr>
         <tr><td><kbd>Tab</kbd></td><td>⏭️ 跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
         <tr><td><kbd>,</kbd></td><td>📌 收入生词本</td><td><kbd>/</kbd></td><td>💡 开关首字母提示</td></tr>
-        <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>看中文 / 听音 / 随机</td><td><kbd>?</kbd></td><td>本帮助</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>上一词 / 下一词</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>看中文 / 听音 / 随机</td></tr>
+        <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
       </table>
       <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">知道了<kbd style="background:rgba(255,255,255,0.25);color:white;border-color:transparent;">Esc</kbd></button></div>`;
     document.body.appendChild(modal);
@@ -925,6 +933,8 @@
     if(e.key==='Enter'){ e.preventDefault(); if(!isAnswered) submitAnswer(); else moveToNextWord(); return; }
     if(e.key===' '){ e.preventDefault(); speakWord(currentWord.word); return; }
     if(e.key==='Tab'){ e.preventDefault(); skipWord(); return; }
+    if(e.key==='ArrowLeft'){ e.preventDefault(); navWord(-1); return; }
+    if(e.key==='ArrowRight'){ e.preventDefault(); navWord(1); return; }
     if(e.key===','){ e.preventDefault(); addNewWordBtn.click(); return; }
     if(e.key==='/'){ e.preventDefault(); hintToggle.click(); return; }
     if(e.key==='1'||e.key==='2'||e.key==='3'){
