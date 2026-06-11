@@ -467,7 +467,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.6.2';
+  const APP_VERSION = 'v1.6.3';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -483,6 +483,7 @@
   let currentMode='chinese', globalMode='random';
   let userInput=[], cursor=0, isAnswered=false;
   let correctTotal=0, wrongTotal=0, completedCount=0;
+  let answeredIds = new Set(); // 本轮已计分的词，回看重拼不重复计分
   let wrongBook=[], newWordBook=[];
   let startTime=0;
   let hintEnabled = false;
@@ -495,7 +496,7 @@
 
   // 语音
   let voices=[], speechReady=false;
-  function loadVoices(){ return new Promise(resolve => { voices=speechSynthesis.getVoices(); if(voices.length) resolve(voices); else speechSynthesis.addEventListener('voiceschanged',()=>{ voices=speechSynthesis.getVoices(); resolve(voices); },{once:true}); }); }
+  function loadVoices(){ return new Promise(resolve => { voices=speechSynthesis.getVoices(); if(voices.length) return resolve(voices); const t=setTimeout(()=>resolve(voices), 1500); speechSynthesis.addEventListener('voiceschanged',()=>{ clearTimeout(t); voices=speechSynthesis.getVoices(); resolve(voices); },{once:true}); }); }
   async function initSpeech(){ if(speechReady) return true; try{ await loadVoices(); speechSynthesis.resume(); speechReady=true; return true; }catch(e){ return false; } }
   let pendingSpeech = null; // 自动播放被拦截时挂起的单词，首次交互后补读
   async function speakWord(word){
@@ -599,6 +600,7 @@
       wrongBookIds: wrongBook.map(w=>w.id),
       newWordBookIds: newWordBook.map(w=>w.id),
       shuffledIds: shuffledWords.map(w=>w.id),
+      answeredIds: [...answeredIds],
       hintEnabled, timerEnabled, timerDuration,
       dailyGoal, dailyCount, today: todayStr
     };
@@ -635,6 +637,7 @@
         correctTotal = state.correctTotal || 0;
         wrongTotal = state.wrongTotal || 0;
         completedCount = state.completedCount || 0;
+        answeredIds = new Set(state.answeredIds || []);
         currentIndex = state.currentIndex || 0;
         // 恢复错题本/生词本 (基于ID)
         wrongBook = (state.wrongBookIds || []).map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
@@ -691,7 +694,7 @@
   // 切换考试/词频：重新洗牌计分，但保留错题本和生词本
   function startRun(){
     shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5);
-    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0;
+    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
     updateSidebar();
     if(shuffledWords.length>0) loadNextWord();
     updateStats(); saveState();
@@ -699,7 +702,7 @@
 
   function resetAndStart(){
     shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5);
-    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0;
+    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
     wrongBook=[]; newWordBook=[];
     updateWrongBookUI(); updateNewWordBookUI(); updateSidebar();
     if(shuffledWords.length>0) loadNextWord();
@@ -722,14 +725,17 @@
   function handleTimeout(){
     if(isAnswered) return;
     isAnswered = true;
-    wrongTotal++; playWrong();
+    const firstTime = !answeredIds.has(currentWord.id);
+    if(firstTime) wrongTotal++;
+    playWrong();
     resultArea.innerHTML = `<span style="color:var(--wrong);">时间到 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
-    completedCount++;
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
     renderSlots();
     if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
     speakWord(currentWord.word);
-    updateWrongBookUI(); updateStats(); incrementDaily(); saveState(); updateSidebar();
+    updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
+    if(completedCount >= shuffledWords.length) showReport();
   }
 
   function loadNextWord(){
@@ -771,7 +777,7 @@
     const total = shuffledWords.length;
     progressText.textContent = `${completedCount}/${total}`;
     correctCountEl.textContent = correctTotal; wrongCountEl.textContent = wrongTotal;
-    progressFill.style.width = `${total>0?(completedCount/total)*100:0}%`;
+    progressFill.style.width = `${total>0?Math.min(100,(completedCount/total)*100):0}%`;
   }
 
   function incrementDaily(){
@@ -796,19 +802,20 @@
     if(Array.from({length:len}).some((_,i)=>!userInput[i])){ resultArea.innerHTML='<span style="color:var(--warn);">请完成单词再提交</span>'; return; }
     clearInterval(timerInterval);
     isAnswered = true;
+    const firstTime = !answeredIds.has(currentWord.id);
     const inputWord = Array.from({length:len},(_,i)=>userInput[i]).join('').toLowerCase();
     const correct = inputWord === currentWord.word.toLowerCase();
-    if(correct){ correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✓ 正确</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
+    if(correct){ if(firstTime) correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✓ 正确</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
     else {
-      wrongTotal++; playWrong();
+      if(firstTime) wrongTotal++; playWrong();
       resultArea.innerHTML = `<span style="color:var(--wrong);">✗ 错误 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
       if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     }
-    completedCount++;
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
     renderSlots();
     if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
     speakWord(currentWord.word);
-    updateWrongBookUI(); updateStats(); incrementDaily(); saveState(); updateSidebar();
+    updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
     if(completedCount >= shuffledWords.length) showReport();
   }
 
@@ -824,30 +831,31 @@
     if(!currentWord || isAnswered) return;
     clearInterval(timerInterval);
     isAnswered = true;
-    wrongTotal++;
+    const firstTime = !answeredIds.has(currentWord.id);
+    if(firstTime) wrongTotal++;
     userInput = currentWord.word.toLowerCase().split('');
     resultArea.innerHTML = `<span style="color:var(--warn);">已看答案：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
-    completedCount++;
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
     if(currentMode==='audio') chineseDisplay.textContent = currentWord.meaningCN;
     renderSlots();
     if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
     speakWord(currentWord.word);
-    updateWrongBookUI(); updateStats(); incrementDaily(); saveState(); updateSidebar();
+    updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
     if(completedCount >= shuffledWords.length) showReport();
   }
 
   function moveToNextWord(){
     if(!isAnswered) return;
     currentIndex++;
-    if(currentIndex >= shuffledWords.length){ shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5); currentIndex=0; completedCount=0; }
+    if(currentIndex >= shuffledWords.length){ shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5); currentIndex=0; completedCount=0; answeredIds.clear(); }
     loadNextWord();
   }
 
   function skipWord(){
     if(!currentWord) return;
     currentIndex++;
-    if(currentIndex >= shuffledWords.length){ shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5); currentIndex=0; completedCount=0; }
+    if(currentIndex >= shuffledWords.length){ shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5); currentIndex=0; completedCount=0; answeredIds.clear(); }
     loadNextWord();
   }
 
@@ -880,7 +888,7 @@
     const all = [...wrongBook, ...newWordBook.filter(w=>!wrongBook.some(wb=>wb.id===w.id))];
     if(all.length===0){ alert('错题本和生词本均为空'); return; }
     currentVocabulary = all; shuffledWords = [...all].sort(()=>Math.random()-0.5);
-    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0;
+    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
     updateStats(); loadNextWord(); alert('已进入错题+生词复习模式');
   });
 
@@ -996,6 +1004,7 @@
       return;
     }
     if(isAnswered) return;
+    if(e.ctrlKey || e.metaKey || e.altKey) return; // 组合键（复制/刷新等）不当作拼写输入
     if(/^[a-zA-Z]$/.test(e.key)){ e.preventDefault(); if(cursor < currentWord.word.length){ userInput[cursor] = e.key.toLowerCase(); cursor++; renderSlots(); } }
     else if(e.key==='Backspace'){ e.preventDefault(); const floor = hintEnabled ? 1 : 0; if(cursor > floor){ cursor--; userInput[cursor] = ''; renderSlots(); } }
   });
