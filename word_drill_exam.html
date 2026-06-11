@@ -6,160 +6,128 @@
   <title>托福/雅思刷词工具</title>
   <style>
     :root {
-      --bg: #f5f7fa;
-      --panel-bg: rgba(255,255,255,0.75);
-      --text: #0f172a;
-      --text-secondary: #475569;
-      --border: #e2e8f0;
-      --slot-border: #cbd5e1;
-      --accent: #3b82f6;
-      --accent-light: #eff6ff;
-      --correct: #10b981;
-      --wrong: #ef4444;
-      --warn: #f59e0b;
-      --card-bg: white;
-      --shadow: 0 25px 45px rgba(0,0,0,0.1);
-      --sidebar-bg: rgba(255,255,255,0.95);
+      --bg: #ffffff;
+      --text: #111111;
+      --text-secondary: #767676;
+      --border: #e4e4e4;
+      --slot-border: #cfcfcf;
+      --accent: #111111;
+      --accent-contrast: #ffffff;
+      --accent-light: #f5f5f5;
+      --correct: #15803d;
+      --wrong: #dc2626;
+      --warn: #b45309;
+      --card-bg: #ffffff;
+      --sidebar-bg: #ffffff;
     }
     body.dark {
-      --bg: #0f172a;
-      --panel-bg: rgba(30,41,59,0.85);
-      --text: #f1f5f9;
-      --text-secondary: #cbd5e1;
-      --border: #334155;
-      --slot-border: #475569;
-      --accent: #818cf8;
-      --accent-light: #312e81;
-      --correct: #34d399;
+      --bg: #111111;
+      --text: #ededed;
+      --text-secondary: #9a9a9a;
+      --border: #2c2c2c;
+      --slot-border: #444444;
+      --accent: #ededed;
+      --accent-contrast: #111111;
+      --accent-light: #1e1e1e;
+      --correct: #4ade80;
       --wrong: #f87171;
       --warn: #fbbf24;
-      --card-bg: #1e293b;
-      --shadow: 0 25px 45px rgba(0,0,0,0.5);
-      --sidebar-bg: rgba(30,41,59,0.95);
+      --card-bg: #111111;
+      --sidebar-bg: #171717;
     }
     * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif;
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
       background: var(--bg);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 20px;
-      transition: background 0.3s;
+      padding: 24px;
       color: var(--text);
+      transition: background 0.2s, color 0.2s;
     }
     .container {
       width: 100%;
-      max-width: 1000px;
-      background: var(--panel-bg);
-      backdrop-filter: blur(20px);
-      border-radius: 32px;
-      box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,0.15);
-      padding: 25px;
+      max-width: 860px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      transition: background 0.3s;
-      position: relative;
-      overflow: hidden;
+      gap: 16px;
     }
     h1 {
-      text-align: center;
-      font-size: 2rem;
-      font-weight: 700;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 5px;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
     .top-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 8px;
     }
     .select-style {
-      padding: 10px 15px;
-      border-radius: 25px;
+      padding: 7px 10px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--card-bg);
       color: var(--text);
-      font-size: 0.9rem;
-      font-weight: 500;
+      font-size: 0.85rem;
       cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
     }
     .mode-group, .tool-group {
       display: flex;
-      gap: 5px;
-      background: var(--card-bg);
-      border-radius: 30px;
-      padding: 4px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      gap: 2px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
     }
     .mode-btn, .tool-btn {
       border: none;
       background: transparent;
-      padding: 8px 14px;
-      border-radius: 25px;
+      padding: 6px 12px;
+      border-radius: 4px;
       font-size: 0.85rem;
-      font-weight: 500;
       color: var(--text-secondary);
       cursor: pointer;
-      transition: all 0.2s;
       white-space: nowrap;
     }
     .mode-btn.active, .tool-btn.active {
       background: var(--accent);
-      color: white;
-      box-shadow: 0 4px 10px rgba(59,130,246,0.3);
+      color: var(--accent-contrast);
     }
     .progress-bar {
       width: 100%;
-      height: 8px;
+      height: 2px;
       background: var(--border);
-      border-radius: 10px;
-      overflow: hidden;
     }
     .progress-fill {
       height: 100%;
-      background: linear-gradient(90deg, #3b82f6, #8b5cf6);
-      border-radius: 10px;
+      background: var(--accent);
       transition: width 0.3s ease;
     }
     .stats {
       display: flex;
       justify-content: space-around;
-      background: var(--card-bg);
-      border-radius: 20px;
-      padding: 10px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-      font-weight: 500;
+      font-size: 0.85rem;
       color: var(--text-secondary);
     }
     .mode-indicator {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      background: var(--card-bg);
-      border-radius: 20px;
-      padding: 8px 20px;
-      align-self: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      gap: 8px;
+      font-size: 0.85rem;
       color: var(--text-secondary);
       flex-wrap: wrap;
     }
-    .timer-display { font-weight: 700; color: var(--accent); margin-left: 8px; }
+    .timer-display { font-weight: 600; color: var(--text); margin-left: 4px; }
     .chinese-meaning {
-      font-size: 2.2rem;
-      font-weight: 600;
+      font-size: 2rem;
+      font-weight: 500;
       text-align: center;
       color: var(--text);
-      min-height: 70px;
+      min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -169,28 +137,27 @@
       justify-content: center;
       gap: 10px;
       flex-wrap: wrap;
-      margin: 10px 0;
+      margin: 8px 0;
     }
     .slot {
-      width: 45px;
-      height: 55px;
-      border-bottom: 3px solid var(--slot-border);
+      width: 42px;
+      height: 54px;
+      border-bottom: 2px solid var(--slot-border);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 2rem;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--text);
-      transition: all 0.2s;
       text-transform: lowercase;
       animation: fadeInLetter 0.15s ease;
     }
-    @keyframes fadeInLetter { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeInLetter { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
     .slot.active-slot {
       border-bottom-color: var(--accent);
       animation: pulse 1s infinite;
     }
-    @keyframes pulse { 0% { border-bottom-color: var(--accent); } 50% { border-bottom-color: #93c5fd; } 100% { border-bottom-color: var(--accent); } }
+    @keyframes pulse { 0%,100% { border-bottom-color: var(--accent); } 50% { border-bottom-color: var(--slot-border); } }
     .slot.hint { color: var(--text-secondary); font-style: italic; }
     .slot.correct {
       border-bottom-color: var(--correct);
@@ -204,47 +171,43 @@
     }
     @keyframes bounceCorrect { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
     @keyframes shakeWrong { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-    .result-area { text-align: center; font-weight: 500; min-height: 28px; }
+    .result-area { text-align: center; font-size: 0.9rem; min-height: 24px; }
     .example-box {
-      background: var(--card-bg);
-      border-left: 4px solid var(--accent);
-      padding: 12px 16px;
-      border-radius: 12px;
+      border-left: 2px solid var(--border);
+      padding: 6px 14px;
       font-style: italic;
-      color: var(--text);
+      color: var(--text-secondary);
       display: none;
     }
     .actions {
       display: flex;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     button {
-      background: var(--card-bg);
+      background: transparent;
       border: 1px solid var(--border);
-      padding: 10px 18px;
-      border-radius: 30px;
+      padding: 8px 14px;
+      border-radius: 6px;
       font-size: 0.85rem;
-      font-weight: 500;
       color: var(--text-secondary);
       cursor: pointer;
-      transition: all 0.2s;
+      transition: border-color 0.15s, color 0.15s;
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
+    button:hover { border-color: var(--text-secondary); color: var(--text); }
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: white;
-      font-weight: 600;
+      color: var(--accent-contrast);
     }
     .book-panel {
-      background: var(--card-bg);
-      border-radius: 20px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
       padding: 12px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
     }
     .book-header {
       display: flex;
@@ -253,67 +216,66 @@
       cursor: pointer;
       margin-bottom: 8px;
     }
+    .book-header h3 { font-size: 0.9rem; font-weight: 600; }
     .book-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       max-height: 180px;
       overflow-y: auto;
     }
     .word-chip {
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
-    .word-chip.new-word { background: #ecfdf5; border-color: #a7f3d0; }
-    body.dark .word-chip { background: #7f1d1d; border-color: #991b1b; }
-    body.dark .word-chip.new-word { background: #064e3b; border-color: #065f46; }
-    .footer-note { text-align: center; color: #94a3b8; font-size: 0.75rem; }
+    .word-chip::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--wrong); flex-shrink:0; }
+    .word-chip.new-word::before { background: var(--correct); }
+    .footer-note { text-align: center; color: var(--text-secondary); font-size: 0.75rem; }
     .goal-progress {
       display: flex;
       align-items: center;
       gap: 6px;
-      background: var(--card-bg);
-      border-radius: 20px;
-      padding: 6px 15px;
       font-size: 0.85rem;
+      color: var(--text-secondary);
     }
     .goal-bar {
       width: 80px;
-      height: 6px;
+      height: 3px;
       background: var(--border);
-      border-radius: 10px;
       overflow: hidden;
     }
     .goal-fill {
       height: 100%;
-      background: #f59e0b;
-      border-radius: 10px;
+      background: var(--accent);
       transition: width 0.3s;
     }
     .modal {
       position: fixed; top:0; left:0; width:100%; height:100%;
-      background: rgba(0,0,0,0.5); backdrop-filter: blur(5px);
+      background: rgba(0,0,0,0.4);
       display: flex; align-items:center; justify-content:center; z-index:1000;
     }
     .modal-content {
-      background: var(--card-bg); border-radius: 24px; padding: 30px;
-      max-width: 500px; width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px;
+      max-width: 520px; width: 90%;
       color: var(--text);
     }
-    .dark-toggle { cursor:pointer; background:none; border:none; font-size:1.5rem; padding:5px; }
+    .dark-toggle { cursor:pointer; background:none; border:none; font-size:1rem; padding:4px 8px; color:var(--text-secondary); }
+    .dark-toggle:hover { color: var(--text); border: none; }
     kbd {
-      font: 600 0.7rem ui-monospace, monospace;
-      background: var(--accent-light);
+      font: 600 0.65rem ui-monospace, monospace;
+      background: transparent;
       border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 1px 5px;
+      border-radius: 3px;
+      padding: 1px 4px;
       margin-left: 4px;
       color: var(--text-secondary);
     }
@@ -326,10 +288,9 @@
       width: 340px;
       height: 100vh;
       background: var(--sidebar-bg);
-      backdrop-filter: blur(20px);
-      box-shadow: -5px 0 25px rgba(0,0,0,0.2);
+      border-left: 1px solid var(--border);
       z-index: 1002;
-      transition: right 0.3s ease;
+      transition: right 0.25s ease;
       display: flex;
       flex-direction: column;
       padding: 20px 15px;
@@ -340,64 +301,61 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
     }
-    .sidebar-header h3 { font-size: 1.2rem; color: var(--text); }
+    .sidebar-header h3 { font-size: 1rem; font-weight: 600; color: var(--text); }
     .sidebar-search {
       width: 100%;
-      padding: 10px;
-      border-radius: 20px;
+      padding: 8px 10px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--card-bg);
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       outline: none;
     }
+    .sidebar-search:focus { border-color: var(--text-secondary); }
     .sidebar-list {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
     .sidebar-item {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: var(--card-bg);
+      padding: 7px 10px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: background 0.2s;
-      border: 1px solid var(--border);
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       color: var(--text);
     }
     .sidebar-item:hover { background: var(--accent-light); }
     .sidebar-item .word-text { font-weight: 600; flex: 1; }
     .sidebar-overlay {
       position: fixed; top:0; left:0; width:100%; height:100%;
-      background: rgba(0,0,0,0.3); z-index: 1001; display: none;
+      background: rgba(0,0,0,0.25); z-index: 1001; display: none;
     }
     .sidebar-overlay.active { display: block; }
 
     .sidebar-toggle {
       position: fixed;
-      top: 20px;
-      right: 20px;
+      top: 16px;
+      right: 16px;
       z-index: 1003;
-      background: var(--accent);
-      color: white;
-      border: none;
-      width: 45px;
-      height: 45px;
-      border-radius: 50%;
-      font-size: 1.3rem;
+      background: var(--card-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      font-size: 1.1rem;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 0;
     }
     @media (max-width: 600px) {
       .sidebar { width: 100%; right: -100%; }
@@ -405,13 +363,13 @@
   </style>
 </head>
 <body class="light">
-<button class="sidebar-toggle" id="sidebarToggle" title="词汇总览">📋</button>
+<button class="sidebar-toggle" id="sidebarToggle" title="词汇总览">≡</button>
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
 <!-- 侧边栏 -->
 <div class="sidebar" id="vocabSidebar">
   <div class="sidebar-header">
-    <h3>📋 词汇总览</h3>
+    <h3>词汇总览</h3>
     <button id="closeSidebarBtn" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:var(--text);">✕</button>
   </div>
   <input type="text" class="sidebar-search" id="sidebarSearch" placeholder="搜索单词或释义...">
@@ -422,15 +380,15 @@
   <div style="display:flex; justify-content:space-between; align-items:center;">
     <h1>托福/雅思刷词工具</h1>
     <div style="display:flex; gap:2px;">
-      <button id="helpBtn" class="dark-toggle" title="使用帮助 (?)">❓</button>
-      <button id="darkModeToggle" class="dark-toggle" title="切换深色模式">🌓</button>
+      <button id="helpBtn" class="dark-toggle" title="使用帮助 (?)">?</button>
+      <button id="darkModeToggle" class="dark-toggle" title="切换深色模式">◐</button>
     </div>
   </div>
 
   <div class="top-controls">
     <select id="examSelect" class="select-style">
-      <option value="ielts">🇬🇧 雅思 IELTS</option>
-      <option value="toefl">🇺🇸 托福 TOEFL</option>
+      <option value="ielts">雅思 IELTS</option>
+      <option value="toefl">托福 TOEFL</option>
     </select>
     <select id="bandSelect" class="select-style">
       <option value="all">全部词频</option>
@@ -439,38 +397,38 @@
       <option value="low">低频 · 冲高</option>
     </select>
     <div class="mode-group" id="modeGroup">
-      <button class="mode-btn" data-mode="chinese">📖 看中文<kbd>1</kbd></button>
-      <button class="mode-btn" data-mode="audio">🔊 听音<kbd>2</kbd></button>
-      <button class="mode-btn active" data-mode="random">🎲 随机<kbd>3</kbd></button>
+      <button class="mode-btn" data-mode="chinese">看中文<kbd>1</kbd></button>
+      <button class="mode-btn" data-mode="audio">听音<kbd>2</kbd></button>
+      <button class="mode-btn active" data-mode="random">随机<kbd>3</kbd></button>
     </div>
   </div>
 
   <div class="top-controls" style="margin-top:4px;">
     <div class="tool-group">
-      <button id="hintToggle" class="tool-btn">💡 提示<kbd>/</kbd></button>
-      <button id="timerToggle" class="tool-btn">⏱️ 计时</button>
+      <button id="hintToggle" class="tool-btn">提示<kbd>/</kbd></button>
+      <button id="timerToggle" class="tool-btn">计时</button>
     </div>
     <div class="goal-progress" id="goalDisplay">
-      <span>🎯 每日目标</span>
+      <span>每日目标</span>
       <span id="goalCount">0/50</span>
       <div class="goal-bar"><div class="goal-fill" id="goalFill" style="width:0%"></div></div>
-      <button id="setGoalBtn" style="font-size:0.75rem; padding:3px 8px; border-radius:15px;">⚙️</button>
+      <button id="setGoalBtn" style="font-size:0.75rem; padding:3px 8px;">设置</button>
     </div>
   </div>
   <div id="timerDisplay" class="mode-indicator" style="display:none;">
-    <span>⏳ 剩余时间：</span>
+    <span>剩余时间：</span>
     <span class="timer-display" id="timerSeconds">10</span><span>秒</span>
   </div>
 
   <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
   <div class="stats">
-    <span>📊 进度 <strong id="progressText">0/0</strong></span>
-    <span>✅ 正确 <strong id="correctCount">0</strong></span>
-    <span>❌ 错误 <strong id="wrongCount">0</strong></span>
+    <span>进度 <strong id="progressText">0/0</strong></span>
+    <span>正确 <strong id="correctCount">0</strong></span>
+    <span>错误 <strong id="wrongCount">0</strong></span>
   </div>
 
   <div class="mode-indicator">
-    <span id="modeIcon">📖</span> <span id="modeText">准备开始</span>
+    <span id="modeText">准备开始</span>
     <span class="speech-status" id="speechStatus"></span>
   </div>
 
@@ -483,34 +441,34 @@
   </div>
 
   <div class="actions">
-    <button id="addNewWordBtn" title="加入生词本">📌 生词<kbd>,</kbd></button>
-    <button id="otherHintBtn" title="听音模式看中文 / 看中文模式听发音">💬 换提示<kbd>.</kbd></button>
-    <button id="showAnswerBtn" title="直接看答案（计入错题）">👀 看答案<kbd>;</kbd></button>
-    <button id="skipBtn">⏭️ 跳过<kbd>Tab</kbd></button>
-    <button id="restartBtn">🔄 重新开始</button>
-    <button id="repeatBtn">🔊 再读一次<kbd>Space</kbd></button>
-    <button id="nextBtn" class="primary">⏎ 提交 / 下一题<kbd>Enter</kbd></button>
+    <button id="addNewWordBtn" title="加入生词本">生词<kbd>,</kbd></button>
+    <button id="otherHintBtn" title="听音模式看中文 / 看中文模式听发音">换提示<kbd>.</kbd></button>
+    <button id="showAnswerBtn" title="直接看答案（计入错题）">看答案<kbd>;</kbd></button>
+    <button id="skipBtn">跳过<kbd>Tab</kbd></button>
+    <button id="restartBtn">重新开始</button>
+    <button id="repeatBtn">再读一次<kbd>Space</kbd></button>
+    <button id="nextBtn" class="primary">提交 / 下一题<kbd>Enter</kbd></button>
   </div>
-  <div class="footer-note"><span id="appVersion"></span> | ⌨️ 全键盘操作：按 <strong>?</strong> 查看快捷键 | 词频分档：COCA 排名（高频≤5000 / 中频≤15000 / 低频>15000）</div>
+  <div class="footer-note"><span id="appVersion"></span> | 全键盘操作：按 <strong>?</strong> 查看快捷键 | 词频分档：COCA 排名（高频≤5000 / 中频≤15000 / 低频>15000）</div>
 
   <div style="display:flex; gap:12px; flex-wrap:wrap;">
     <div class="book-panel" style="flex:1;">
-      <div class="book-header" id="wrongBookToggle"><h3>📕 错题本 (<span id="wrongBookCount">0</span>)</h3><span>▼</span></div>
+      <div class="book-header" id="wrongBookToggle"><h3>错题本 (<span id="wrongBookCount">0</span>)</h3><span>▼</span></div>
       <div class="book-list" id="wrongList"></div>
       <button id="clearWrongBtn" style="margin-top:6px; font-size:0.8rem;">清空</button>
     </div>
     <div class="book-panel" style="flex:1;">
-      <div class="book-header" id="newWordBookToggle"><h3>📗 生词本 (<span id="newWordCount">0</span>)</h3><span>▼</span></div>
+      <div class="book-header" id="newWordBookToggle"><h3>生词本 (<span id="newWordCount">0</span>)</h3><span>▼</span></div>
       <div class="book-list" id="newWordList"></div>
       <button id="clearNewWordsBtn" style="margin-top:6px; font-size:0.8rem;">清空</button>
     </div>
   </div>
-  <button id="reviewBookBtn" class="primary" style="align-self:center;">📚 复习错题+生词</button>
+  <button id="reviewBookBtn" class="primary" style="align-self:center;">复习错题 + 生词</button>
 </div>
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.5.0';
+  const APP_VERSION = 'v1.6.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -550,9 +508,9 @@
     const pref = voices.find(v=>v.lang==='en-US')||voices.find(v=>v.lang.startsWith('en'));
     if(pref) u.voice=pref;
     const statusEl = document.getElementById('speechStatus');
-    u.onstart = ()=> statusEl.textContent='🔊';
+    u.onstart = ()=> statusEl.textContent='♪';
     u.onend = ()=> statusEl.textContent='';
-    u.onerror = ()=>{ statusEl.textContent='⚠️'; };
+    u.onerror = ()=>{ statusEl.textContent='语音异常'; };
     speechSynthesis.speak(u);
   }
   document.addEventListener('click', ()=>initSpeech(), {once:true});
@@ -565,7 +523,7 @@
   const progressText = document.getElementById('progressText');
   const correctCountEl = document.getElementById('correctCount');
   const wrongCountEl = document.getElementById('wrongCount');
-  const modeIcon = document.getElementById('modeIcon'), modeText = document.getElementById('modeText');
+  const modeText = document.getElementById('modeText');
   const chineseDisplay = document.getElementById('chineseDisplay');
   const letterSlots = document.getElementById('letterSlots');
   const resultArea = document.getElementById('resultArea');
@@ -616,9 +574,9 @@
   timerToggle.addEventListener('click', ()=>{ timerEnabled=!timerEnabled; timerToggle.classList.toggle('active',timerEnabled); timerDisplay.style.display=timerEnabled?'flex':'none'; if(!timerEnabled) clearInterval(timerInterval); saveState(); });
 
   function updateModeIndicator(){
-    if(globalMode==='chinese'){ modeIcon.textContent='📖'; modeText.textContent='看中文拼写'; }
-    else if(globalMode==='audio'){ modeIcon.textContent='🔊'; modeText.textContent='听音拼写'; }
-    else { modeIcon.textContent='🎲'; modeText.textContent='随机模式'; }
+    if(globalMode==='chinese') modeText.textContent='看中文拼写';
+    else if(globalMode==='audio') modeText.textContent='听音拼写';
+    else modeText.textContent='随机模式';
   }
 
   // ========== 存储与恢复 (优化版) ==========
@@ -755,7 +713,7 @@
     if(isAnswered) return;
     isAnswered = true;
     wrongTotal++; playWrong();
-    resultArea.innerHTML = `<span style="color:var(--wrong);">⏰ 时间到！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+    resultArea.innerHTML = `<span style="color:var(--wrong);">时间到 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     completedCount++;
     renderSlots();
@@ -817,7 +775,7 @@
   }
   function showReward(){
     const modal = document.createElement('div'); modal.className='modal';
-    modal.innerHTML = `<div class="modal-content" style="text-align:center;"><h2>🎉 恭喜！</h2><p>你已完成今日目标 ${dailyGoal} 词！</p><button class="primary" id="closeRewardBtn">太棒了</button></div>`;
+    modal.innerHTML = `<div class="modal-content" style="text-align:center;"><h2>恭喜</h2><p style="margin:10px 0;">你已完成今日目标 ${dailyGoal} 词</p><button class="primary" id="closeRewardBtn" style="margin:0 auto;">太棒了</button></div>`;
     document.body.appendChild(modal);
     document.getElementById('closeRewardBtn').addEventListener('click', ()=>modal.remove());
   }
@@ -830,10 +788,10 @@
     isAnswered = true;
     const inputWord = Array.from({length:len},(_,i)=>userInput[i]).join('').toLowerCase();
     const correct = inputWord === currentWord.word.toLowerCase();
-    if(correct){ correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✔️ 正确！</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
+    if(correct){ correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✓ 正确</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
     else {
       wrongTotal++; playWrong();
-      resultArea.innerHTML = `<span style="color:var(--wrong);">❌ 错误！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+      resultArea.innerHTML = `<span style="color:var(--wrong);">✗ 错误 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
       if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     }
     completedCount++;
@@ -858,7 +816,7 @@
     isAnswered = true;
     wrongTotal++;
     userInput = currentWord.word.toLowerCase().split('');
-    resultArea.innerHTML = `<span style="color:var(--warn);">👀 已看答案：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+    resultArea.innerHTML = `<span style="color:var(--warn);">已看答案：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     completedCount++;
     if(currentMode==='audio') chineseDisplay.textContent = currentWord.meaningCN;
@@ -897,13 +855,13 @@
 
   function updateWrongBookUI(){
     wrongBookCount.textContent = wrongBook.length;
-    wrongList.innerHTML = wrongBook.map(w=>`<div class="word-chip"><span>${w.word}</span> ${w.meaningCN} <span data-remove-wrong data-id="${w.id}" style="margin-left:4px;cursor:pointer;">✕</span></div>`).join('') || '<span style="color:#94a3b8;">暂无错题</span>';
+    wrongList.innerHTML = wrongBook.map(w=>`<div class="word-chip"><span>${w.word}</span> ${w.meaningCN} <span data-remove-wrong data-id="${w.id}" style="margin-left:4px;cursor:pointer;">✕</span></div>`).join('') || '<span style="color:var(--text-secondary);">暂无错题</span>';
     document.querySelectorAll('[data-remove-wrong]').forEach(el=>el.addEventListener('click', e=>{ e.stopPropagation(); wrongBook = wrongBook.filter(w=>w.id!==parseInt(el.dataset.id)); updateWrongBookUI(); saveState(); updateSidebar(); }));
     document.querySelectorAll('#wrongList .word-chip').forEach(chip=>chip.addEventListener('click', function(){ speakWord(this.querySelector('span').textContent); }));
   }
   function updateNewWordBookUI(){
     newWordCount.textContent = newWordBook.length;
-    newWordList.innerHTML = newWordBook.map(w=>`<div class="word-chip new-word"><span>${w.word}</span> ${w.meaningCN} <span data-remove-new data-id="${w.id}" style="margin-left:4px;cursor:pointer;">✕</span></div>`).join('') || '<span style="color:#94a3b8;">暂无生词</span>';
+    newWordList.innerHTML = newWordBook.map(w=>`<div class="word-chip new-word"><span>${w.word}</span> ${w.meaningCN} <span data-remove-new data-id="${w.id}" style="margin-left:4px;cursor:pointer;">✕</span></div>`).join('') || '<span style="color:var(--text-secondary);">暂无生词</span>';
     document.querySelectorAll('[data-remove-new]').forEach(el=>el.addEventListener('click', e=>{ e.stopPropagation(); newWordBook = newWordBook.filter(w=>w.id!==parseInt(el.dataset.id)); updateNewWordBookUI(); saveState(); updateSidebar(); }));
     document.querySelectorAll('#newWordList .word-chip').forEach(chip=>chip.addEventListener('click', function(){ speakWord(this.querySelector('span').textContent); }));
   }
@@ -921,7 +879,7 @@
     const accuracy = total ? Math.round((correctTotal/total)*100) : 0;
     const weakWords = wrongBook.map(w=>w.word).join(', ') || '无';
     const modal = document.createElement('div'); modal.className='modal';
-    modal.innerHTML = `<div class="modal-content"><h2>📊 学习报告</h2><p>总词数：<strong>${total}</strong></p><p>正确率：<strong>${accuracy}%</strong></p><p>薄弱词：<strong>${weakWords}</strong></p><button id="closeReportBtn" class="primary" style="margin-top:10px;">关闭</button></div>`;
+    modal.innerHTML = `<div class="modal-content"><h2>学习报告</h2><p>总词数：<strong>${total}</strong></p><p>正确率：<strong>${accuracy}%</strong></p><p>薄弱词：<strong>${weakWords}</strong></p><button id="closeReportBtn" class="primary" style="margin-top:10px;">关闭</button></div>`;
     document.body.appendChild(modal);
     document.getElementById('closeReportBtn').addEventListener('click', ()=>modal.remove());
   }
@@ -937,45 +895,45 @@
   });
   if(localStorage.getItem('darkMode')==='true') document.body.classList.add('dark');
 
-  // 使用帮助（标题栏 ❓ 或按 ? 打开）
+  // 使用帮助（标题栏 ? 或按 ? 打开）
   function showHelp(){
     const modal = document.createElement('div'); modal.className='modal';
     modal.innerHTML = `<div class="modal-content" style="max-height:85vh;overflow-y:auto;max-width:560px;">
-      <h2>❓ 使用帮助 <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:400;">${APP_VERSION}</span></h2>
+      <h2>使用帮助 <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:400;">${APP_VERSION}</span></h2>
 
-      <h3 style="margin:14px 0 6px;">🚀 快速开始</h3>
+      <h3 style="margin:14px 0 6px;">快速开始</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">顶部选择 <strong>考试</strong>（雅思 / 托福）和 <strong>词频档</strong>，根据中文释义或发音拼出单词，回车判题、再回车下一题。所有进度自动保存在浏览器里，关页面不丢。</p>
 
-      <h3 style="margin:14px 0 6px;">📚 词库与词频分档</h3>
+      <h3 style="margin:14px 0 6px;">词库与词频分档</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">雅思 6487 词 / 托福 12172 词，由 ECDICT 考试标签与有道、新东方词书取并集而成，带音标、释义、例句。按 COCA 当代语料库词频排名分三档：<strong>高频·必背</strong>（≤5000，优先刷）、<strong>中频·进阶</strong>（≤15000）、<strong>低频·冲高</strong>（>15000，冲高分用）。切换考试或档位不会丢失错题本和生词本。</p>
 
-      <h3 style="margin:14px 0 6px;">🎯 三种练习模式</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);"><strong>📖 看中文</strong>：根据中文释义拼写；<strong>🔊 听音</strong>：只听发音拼写（更接近听力考试）；<strong>🎲 随机</strong>：每题随机二选一。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
+      <h3 style="margin:14px 0 6px;">三种练习模式</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);"><strong>看中文</strong>：根据中文释义拼写；<strong>听音</strong>：只听发音拼写（更接近听力考试）；<strong>随机</strong>：每题随机二选一。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
 
-      <h3 style="margin:14px 0 6px;">⌨️ 快捷键（全程不用鼠标）</h3>
+      <h3 style="margin:14px 0 6px;">快捷键（全程不用鼠标）</h3>
       <table style="width:100%;line-height:2.2;border-collapse:collapse;">
         <tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>拼写字母</td><td><kbd>⌫</kbd></td><td>删一个字母</td></tr>
-        <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>🔊 重读单词</td></tr>
-        <tr><td><kbd>Tab</kbd></td><td>⏭️ 跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
-        <tr><td><kbd>,</kbd></td><td>📌 收入生词本</td><td><kbd>/</kbd></td><td>💡 开关首字母提示</td></tr>
-        <tr><td><kbd>.</kbd></td><td>💬 换一种提示</td><td><kbd>;</kbd></td><td>👀 看答案（计入错题）</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>重读单词</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td>跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
+        <tr><td><kbd>,</kbd></td><td>收入生词本</td><td><kbd>/</kbd></td><td>开关首字母提示</td></tr>
+        <tr><td><kbd>.</kbd></td><td>换一种提示</td><td><kbd>;</kbd></td><td>看答案（计入错题）</td></tr>
         <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>移动拼写光标改字母</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>上一词 / 下一词</td></tr>
         <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
       </table>
       <p style="line-height:1.7;color:var(--text-secondary);">沉浸节奏示例：<kbd>Space</kbd> 听音 → 拼写 → <kbd>Enter</kbd> 判题 → 错了 <kbd>,</kbd> 收生词 → <kbd>Enter</kbd> 下一题；没记住的词 <kbd>Ctrl</kbd>+<kbd>←</kbd> 退回再拼一遍。</p>
       <p style="line-height:1.7;color:var(--text-secondary);">改错字母：按 <kbd>←</kbd> 把光标移到要改的位置，敲新字母直接覆写；<kbd>⌫</kbd> 清掉光标左边一格；输入到一半想跳词，按 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 直接走。</p>
 
-      <h3 style="margin:14px 0 6px;">📕 错题本 / 📗 生词本 / 复习</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);">答错自动进错题本；<kbd>,</kbd> 或"📌 生词"手动收藏。点击底部"📚 复习错题+生词"只刷这些词。词条点击可发音，✕ 可移除。</p>
+      <h3 style="margin:14px 0 6px;">错题本 / 生词本 / 复习</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">答错自动进错题本；<kbd>,</kbd> 或"生词"按钮手动收藏。点击底部"复习错题 + 生词"只刷这些词。词条点击可发音，✕ 可移除。</p>
 
-      <h3 style="margin:14px 0 6px;">🧰 其他功能</h3>
+      <h3 style="margin:14px 0 6px;">其他功能</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">
-      <strong>💡 提示</strong>：预填首字母；<strong>⏱️ 计时</strong>：限时作答，超时判错；<strong>🎯 每日目标</strong>：默认 50 词，⚙️ 可改，达标弹窗庆祝；<strong>📋 侧边栏</strong>（右上角）：搜索全部词汇并跳转，✗ 错过 / ★ 生词 / ○ 未标记；<strong>🌓</strong>：深色模式。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
+      <strong>提示</strong>：预填首字母；<strong>计时</strong>：限时作答，超时判错；<strong>每日目标</strong>：默认 50 词，"设置"可改，达标弹窗庆祝；<strong>侧边栏</strong>（右上角 ≡）：搜索全部词汇并跳转，✗ 错过 / ★ 生词 / ○ 未标记；<strong>◐</strong>：深色模式。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
 
-      <h3 style="margin:14px 0 6px;">ℹ️ 数据来源</h3>
+      <h3 style="margin:14px 0 6px;">数据来源</h3>
       <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">词表标注：ECDICT（开源英汉词典数据库）；例句与词根记忆：有道 / 新东方词书；词频：COCA 当代美国英语语料库排名。仅供个人学习使用。</p>
 
-      <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">知道了<kbd style="background:rgba(255,255,255,0.25);color:white;border-color:transparent;">Esc</kbd></button></div>`;
+      <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">知道了<kbd style="background:transparent;color:inherit;border-color:currentColor;opacity:0.7;">Esc</kbd></button></div>`;
     document.body.appendChild(modal);
   }
   document.getElementById('helpBtn').addEventListener('click', showHelp);
@@ -1076,11 +1034,11 @@
     if(!currentVocabulary.length || !sidebar.classList.contains('open')) return;
     const query = sidebarSearch.value.toLowerCase();
     const filtered = currentVocabulary.filter(w => w.word.toLowerCase().includes(query) || w.meaningCN.includes(query));
-    const overflow = filtered.length > 500 ? `<div style="text-align:center;color:#94a3b8;padding:8px;font-size:0.8rem;">仅显示前 500 条（共 ${filtered.length} 条），请用搜索缩小范围</div>` : '';
+    const overflow = filtered.length > 500 ? `<div style="text-align:center;color:var(--text-secondary);padding:8px;font-size:0.8rem;">仅显示前 500 条（共 ${filtered.length} 条），请用搜索缩小范围</div>` : '';
     sidebarList.innerHTML = overflow + filtered.slice(0, 500).map(w => {
       let statusIcon = '';
       if(wrongBook.some(wb=>wb.id===w.id)) statusIcon = '<span class="status-icon" style="color:var(--wrong);">✗</span>';
-      else if(newWordBook.some(nw=>nw.id===w.id)) statusIcon = '<span class="status-icon" style="color:#f59e0b;">★</span>';
+      else if(newWordBook.some(nw=>nw.id===w.id)) statusIcon = '<span class="status-icon" style="color:var(--warn);">★</span>';
       else statusIcon = '<span class="status-icon" style="color:var(--correct);">○</span>';
       return `<div class="sidebar-item" data-id="${w.id}">
         <span class="word-text">${w.word}</span>
