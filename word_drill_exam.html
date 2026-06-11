@@ -445,7 +445,6 @@
     <button id="otherHintBtn" title="听音模式看中文 / 看中文模式听发音">换提示<kbd>.</kbd></button>
     <button id="showAnswerBtn" title="直接看答案（计入错题）">看答案<kbd>;</kbd></button>
     <button id="skipBtn">跳过<kbd>Tab</kbd></button>
-    <button id="restartBtn">重新开始</button>
     <button id="repeatBtn">再读一次<kbd>Space</kbd></button>
     <button id="nextBtn" class="primary">提交 / 下一题<kbd>Enter</kbd></button>
   </div>
@@ -468,7 +467,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.6.0';
+  const APP_VERSION = 'v1.6.1';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -530,7 +529,7 @@
   const exampleBox = document.getElementById('exampleBox');
   const exampleEN = document.getElementById('exampleEN'), exampleCN = document.getElementById('exampleCN');
   const nextBtn = document.getElementById('nextBtn'), skipBtn = document.getElementById('skipBtn');
-  const restartBtn = document.getElementById('restartBtn'), repeatBtn = document.getElementById('repeatBtn');
+  const repeatBtn = document.getElementById('repeatBtn');
   const addNewWordBtn = document.getElementById('addNewWordBtn');
   const wrongList = document.getElementById('wrongList'), wrongBookCount = document.getElementById('wrongBookCount');
   const newWordList = document.getElementById('newWordList'), newWordCount = document.getElementById('newWordCount');
@@ -994,7 +993,6 @@
   document.getElementById('otherHintBtn').addEventListener('click', requestOtherHint);
   document.getElementById('showAnswerBtn').addEventListener('click', showAnswer);
   skipBtn.addEventListener('click', skipWord);
-  restartBtn.addEventListener('click', ()=>{ resetAndStart(); });
   repeatBtn.addEventListener('click', ()=>{ if(currentWord) speakWord(currentWord.word); });
   document.getElementById('clearWrongBtn').addEventListener('click', ()=>{ wrongBook=[]; updateWrongBookUI(); saveState(); updateSidebar(); });
   document.getElementById('clearNewWordsBtn').addEventListener('click', ()=>{ newWordBook=[]; updateNewWordBookUI(); saveState(); updateSidebar(); });
