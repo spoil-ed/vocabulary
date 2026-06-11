@@ -467,7 +467,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.6.1';
+  const APP_VERSION = 'v1.6.2';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -497,10 +497,12 @@
   let voices=[], speechReady=false;
   function loadVoices(){ return new Promise(resolve => { voices=speechSynthesis.getVoices(); if(voices.length) resolve(voices); else speechSynthesis.addEventListener('voiceschanged',()=>{ voices=speechSynthesis.getVoices(); resolve(voices); },{once:true}); }); }
   async function initSpeech(){ if(speechReady) return true; try{ await loadVoices(); speechSynthesis.resume(); speechReady=true; return true; }catch(e){ return false; } }
+  let pendingSpeech = null; // 自动播放被拦截时挂起的单词，首次交互后补读
   async function speakWord(word){
     if(!speechSynthesis) return;
     if(!speechReady) await initSpeech();
     speechSynthesis.cancel();
+    pendingSpeech = null;
     await new Promise(r=>setTimeout(r,50));
     if(voices.length===0) voices = speechSynthesis.getVoices();
     const u = new SpeechSynthesisUtterance(word); u.lang='en-US'; u.rate=0.9; u.volume=1;
@@ -509,11 +511,20 @@
     const statusEl = document.getElementById('speechStatus');
     u.onstart = ()=> statusEl.textContent='♪';
     u.onend = ()=> statusEl.textContent='';
-    u.onerror = ()=>{ statusEl.textContent='语音异常'; };
+    u.onerror = (e)=>{
+      if(e.error==='interrupted' || e.error==='canceled') return; // 切词打断属正常，不提示
+      if(e.error==='not-allowed'){ pendingSpeech = word; statusEl.textContent='按任意键朗读'; return; }
+      statusEl.textContent='语音异常';
+    };
     speechSynthesis.speak(u);
   }
-  document.addEventListener('click', ()=>initSpeech(), {once:true});
-  document.addEventListener('keydown', ()=>initSpeech(), {once:true});
+  function unlockSpeech(){
+    initSpeech().then(()=>{
+      if(pendingSpeech){ const w = pendingSpeech; pendingSpeech = null; speakWord(w); }
+    });
+  }
+  document.addEventListener('click', unlockSpeech, {once:true});
+  document.addEventListener('keydown', unlockSpeech, {once:true});
 
   // DOM
   const examSelect = document.getElementById('examSelect');
