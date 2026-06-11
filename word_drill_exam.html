@@ -404,6 +404,7 @@
       <button class="mode-btn" data-mode="chinese">看中文<kbd>1</kbd></button>
       <button class="mode-btn" data-mode="audio">听音<kbd>2</kbd></button>
       <button class="mode-btn active" data-mode="random">随机<kbd>3</kbd></button>
+      <button class="mode-btn" data-mode="learn">学习<kbd>4</kbd></button>
     </div>
   </div>
 
@@ -471,7 +472,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.7.0';
+  const APP_VERSION = 'v1.8.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -486,6 +487,7 @@
   let currentVocabulary=[], shuffledWords=[], currentIndex=0, currentWord=null;
   let currentMode='chinese', globalMode='random';
   let userInput=[], cursor=0, isAnswered=false;
+  let studyPhase=false; // 学习模式的展示阶段：先看拼写+释义+例句，Enter 后默写
   let correctTotal=0, wrongTotal=0, completedCount=0;
   let answeredIds = new Set(); // 本轮已计分的词，回看重拼不重复计分
   let wrongBook=[], newWordBook=[];
@@ -595,10 +597,21 @@
     saveState();
   }));
 
-  // 切换模式立即刷新当前词的提示方式（不重置已输入的字母）
+  // 切换模式立即刷新当前词的提示方式（不重置已输入的字母；进出学习模式除外）
   function applyModeToCurrentWord(){
     if(!currentWord || isAnswered) return;
+    if(globalMode==='learn'){ presentStudy(); return; }
+    const wasStudy = studyPhase;
+    studyPhase = false;
     currentMode = globalMode==='random' ? (Math.random()<0.5?'chinese':'audio') : globalMode;
+    if(wasStudy){ // 离开学习模式展示阶段：答案已经亮过，重置输入重新拼
+      userInput = []; cursor = 0;
+      hintApplied = hintEnabled && currentWord.word.length>0;
+      if(hintApplied){ userInput = [currentWord.word[0].toLowerCase()]; cursor = 1; }
+      resultArea.textContent = ''; exampleBox.style.display = 'none';
+      renderSlots();
+      if(timerEnabled) startTimer();
+    }
     if(currentMode==='chinese'){ chineseDisplay.textContent = currentWord.meaningCN; }
     else { chineseDisplay.textContent = ''; speakWord(currentWord.word); }
   }
@@ -610,6 +623,7 @@
   function updateModeIndicator(){
     if(globalMode==='chinese') modeText.textContent='看中文拼写';
     else if(globalMode==='audio') modeText.textContent='听音拼写';
+    else if(globalMode==='learn') modeText.textContent='学习模式 · 先看后拼';
     else modeText.textContent='随机模式';
   }
 
@@ -779,9 +793,10 @@
     if('speechSynthesis' in window) speechSynthesis.cancel(); // 停掉上一词残留朗读
     currentIndex = currentIndex % shuffledWords.length;
     currentWord = shuffledWords[currentIndex];
-    userInput = []; cursor = 0; isAnswered = false;
+    userInput = []; cursor = 0; isAnswered = false; studyPhase = false;
     resultArea.textContent = ''; exampleBox.style.display = 'none';
     startTime = Date.now();
+    if(globalMode==='learn'){ presentStudy(); updateStats(); saveState(); return; }
     if(globalMode==='random') currentMode = Math.random()<0.5?'chinese':'audio';
     else currentMode = globalMode;
     if(currentMode==='chinese') chineseDisplay.textContent = currentWord.meaningCN;
@@ -791,6 +806,35 @@
     renderSlots();
     if(timerEnabled) startTimer();
     updateStats(); saveState();
+  }
+
+  // 学习模式·展示阶段：完整呈现拼写+释义+音标+例句并朗读，不计时
+  function presentStudy(){
+    studyPhase = true; isAnswered = false;
+    currentMode = 'chinese';
+    chineseDisplay.textContent = currentWord.meaningCN;
+    userInput = currentWord.word.toLowerCase().split('');
+    cursor = currentWord.word.length;
+    hintApplied = false;
+    resultArea.innerHTML = `<span style="color:var(--text-secondary);">${currentWord.phonetic||''} 记住后按 <strong>Enter</strong> 默写</span>`;
+    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    else exampleBox.style.display='none';
+    renderSlots();
+    clearInterval(timerInterval);
+    speakWord(currentWord.word);
+  }
+
+  // 学习模式·默写阶段：隐藏拼写和例句（例句含答案），保留释义
+  function beginSpelling(){
+    studyPhase = false;
+    userInput = []; cursor = 0;
+    hintApplied = hintEnabled && currentWord.word.length>0;
+    if(hintApplied){ userInput = [currentWord.word[0].toLowerCase()]; cursor = 1; }
+    resultArea.textContent = '';
+    exampleBox.style.display = 'none';
+    renderSlots();
+    if(timerEnabled) startTimer();
+    startTime = Date.now();
   }
 
   function renderSlots(){
@@ -834,7 +878,7 @@
   }
 
   function submitAnswer(){
-    if(!currentWord || isAnswered) return;
+    if(!currentWord || isAnswered || studyPhase) return;
     const len = currentWord.word.length;
     if(Array.from({length:len}).some((_,i)=>!userInput[i])){ resultArea.innerHTML='<span style="color:var(--warn);">请完成单词再提交</span>'; return; }
     clearInterval(timerInterval);
@@ -865,7 +909,7 @@
 
   // 看答案：直接揭晓拼写，计入错题本
   function showAnswer(){
-    if(!currentWord || isAnswered) return;
+    if(!currentWord || isAnswered || studyPhase) return;
     clearInterval(timerInterval);
     isAnswered = true;
     const firstTime = !answeredIds.has(currentWord.id);
@@ -973,8 +1017,8 @@
       <h3 style="margin:14px 0 6px;">词库与词频分档</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">雅思 6487 词 / 托福 12172 词，由 ECDICT 考试标签与有道、新东方词书取并集而成，带音标、释义、例句。按 COCA 当代语料库词频排名分三档：<strong>高频·必背</strong>（≤5000，优先刷）、<strong>中频·进阶</strong>（≤15000）、<strong>低频·冲高</strong>（>15000，冲高分用）。切换考试或档位不会丢失错题本和生词本。</p>
 
-      <h3 style="margin:14px 0 6px;">三种练习模式</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);"><strong>看中文</strong>：根据中文释义拼写；<strong>听音</strong>：只听发音拼写（更接近听力考试）；<strong>随机</strong>：每题随机二选一。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
+      <h3 style="margin:14px 0 6px;">四种练习模式</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);"><strong>看中文</strong>：根据中文释义拼写；<strong>听音</strong>：只听发音拼写（更接近听力考试）；<strong>随机</strong>：每题随机二选一；<strong>学习</strong>：先完整展示拼写、释义、音标、例句并朗读，按 <kbd>Enter</kbd> 后隐藏拼写默写一遍（适合刷新词）。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
 
       <h3 style="margin:14px 0 6px;">快捷键（全程不用鼠标）</h3>
       <table style="width:100%;line-height:2.2;border-collapse:collapse;">
@@ -1018,7 +1062,7 @@
     if(e.key==='Escape'){
       e.preventDefault();
       if(sidebar.classList.contains('open')){ closeSidebar(); return; }
-      if(currentWord && !isAnswered && userInput.filter(Boolean).length>0){
+      if(currentWord && !isAnswered && !studyPhase && userInput.filter(Boolean).length>0){
         userInput = hintApplied ? [currentWord.word[0].toLowerCase()] : [];
         cursor = hintApplied ? 1 : 0;
         renderSlots();
@@ -1033,32 +1077,32 @@
       if(e.altKey) return; // Alt+方向键留给浏览器前进/后退
       // 不带修饰键：只移动拼写光标
       e.preventDefault();
-      if(!isAnswered){
+      if(!isAnswered && !studyPhase){
         cursor = Math.min(Math.max(cursor + d, 0), currentWord.word.length);
         renderSlots();
       }
       return;
     }
     if(e.ctrlKey || e.metaKey || e.altKey) return; // 其余组合键（复制/刷新/切标签等）交还浏览器
-    if(e.key==='Enter'){ e.preventDefault(); if(!isAnswered) submitAnswer(); else moveToNextWord(); return; }
+    if(e.key==='Enter'){ e.preventDefault(); if(studyPhase) beginSpelling(); else if(!isAnswered) submitAnswer(); else moveToNextWord(); return; }
     if(e.key===' '){ e.preventDefault(); speakWord(currentWord.word); return; }
     if(e.key==='Tab'){ if(e.shiftKey) return; e.preventDefault(); skipWord(); return; }
     if(e.key===','){ e.preventDefault(); addNewWordBtn.click(); return; }
     if(e.key==='.'){ e.preventDefault(); requestOtherHint(); return; }
     if(e.key===';'){ e.preventDefault(); showAnswer(); return; }
     if(e.key==='/'){ e.preventDefault(); hintToggle.click(); return; }
-    if(e.key==='1'||e.key==='2'||e.key==='3'){
+    if(e.key==='1'||e.key==='2'||e.key==='3'||e.key==='4'){
       e.preventDefault();
-      const mode = {1:'chinese',2:'audio',3:'random'}[e.key];
+      const mode = {1:'chinese',2:'audio',3:'random',4:'learn'}[e.key];
       document.querySelector(`.mode-btn[data-mode="${mode}"]`).click();
       return;
     }
-    if(isAnswered) return;
+    if(isAnswered || studyPhase) return;
     if(/^[a-zA-Z]$/.test(e.key)){ e.preventDefault(); if(cursor < currentWord.word.length){ userInput[cursor] = e.key.toLowerCase(); cursor++; renderSlots(); } }
     else if(e.key==='Backspace'){ e.preventDefault(); const floor = hintApplied ? 1 : 0; if(cursor > floor){ cursor--; userInput[cursor] = ''; renderSlots(); } }
   });
 
-  nextBtn.addEventListener('click', ()=>{ if(!isAnswered) submitAnswer(); else moveToNextWord(); });
+  nextBtn.addEventListener('click', ()=>{ if(studyPhase) beginSpelling(); else if(!isAnswered) submitAnswer(); else moveToNextWord(); });
   document.getElementById('otherHintBtn').addEventListener('click', requestOtherHint);
   document.getElementById('showAnswerBtn').addEventListener('click', showAnswer);
   skipBtn.addEventListener('click', skipWord);
