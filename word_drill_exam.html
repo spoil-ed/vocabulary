@@ -16,6 +16,7 @@
       --accent-light: #eff6ff;
       --correct: #10b981;
       --wrong: #ef4444;
+      --warn: #f59e0b;
       --card-bg: white;
       --shadow: 0 25px 45px rgba(0,0,0,0.1);
       --sidebar-bg: rgba(255,255,255,0.95);
@@ -31,6 +32,7 @@
       --accent-light: #312e81;
       --correct: #34d399;
       --wrong: #f87171;
+      --warn: #fbbf24;
       --card-bg: #1e293b;
       --shadow: 0 25px 45px rgba(0,0,0,0.5);
       --sidebar-bg: rgba(30,41,59,0.95);
@@ -189,7 +191,7 @@
       animation: pulse 1s infinite;
     }
     @keyframes pulse { 0% { border-bottom-color: var(--accent); } 50% { border-bottom-color: #93c5fd; } 100% { border-bottom-color: var(--accent); } }
-    .slot.hint { color: #6b7280; font-style: italic; }
+    .slot.hint { color: var(--text-secondary); font-style: italic; }
     .slot.correct {
       border-bottom-color: var(--correct);
       color: var(--correct);
@@ -270,6 +272,8 @@
       gap: 4px;
     }
     .word-chip.new-word { background: #ecfdf5; border-color: #a7f3d0; }
+    body.dark .word-chip { background: #7f1d1d; border-color: #991b1b; }
+    body.dark .word-chip.new-word { background: #064e3b; border-color: #065f46; }
     .footer-note { text-align: center; color: #94a3b8; font-size: 0.75rem; }
     .goal-progress {
       display: flex;
@@ -283,7 +287,7 @@
     .goal-bar {
       width: 80px;
       height: 6px;
-      background: #e2e8f0;
+      background: var(--border);
       border-radius: 10px;
       overflow: hidden;
     }
@@ -480,6 +484,8 @@
 
   <div class="actions">
     <button id="addNewWordBtn" title="加入生词本">📌 生词<kbd>,</kbd></button>
+    <button id="otherHintBtn" title="听音模式看中文 / 看中文模式听发音">💬 换提示<kbd>.</kbd></button>
+    <button id="showAnswerBtn" title="直接看答案（计入错题）">👀 看答案<kbd>;</kbd></button>
     <button id="skipBtn">⏭️ 跳过<kbd>Tab</kbd></button>
     <button id="restartBtn">🔄 重新开始</button>
     <button id="repeatBtn">🔊 再读一次<kbd>Space</kbd></button>
@@ -504,7 +510,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.4.0';
+  const APP_VERSION = 'v1.5.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -593,8 +599,17 @@
     this.classList.add('active');
     globalMode = this.dataset.mode;
     updateModeIndicator();
+    applyModeToCurrentWord();
     saveState();
   }));
+
+  // 切换模式立即刷新当前词的提示方式（不重置已输入的字母）
+  function applyModeToCurrentWord(){
+    if(!currentWord || isAnswered) return;
+    currentMode = globalMode==='random' ? (Math.random()<0.5?'chinese':'audio') : globalMode;
+    if(currentMode==='chinese'){ chineseDisplay.textContent = currentWord.meaningCN; }
+    else { chineseDisplay.textContent = ''; speakWord(currentWord.word); }
+  }
 
   // 提示/计时
   hintToggle.addEventListener('click', ()=>{ hintEnabled=!hintEnabled; hintToggle.classList.toggle('active',hintEnabled); if(hintEnabled && currentWord && !isAnswered && userInput.filter(Boolean).length===0){ userInput=[currentWord.word[0].toLowerCase()]; cursor=1; } if(currentWord) renderSlots(); saveState(); });
@@ -740,7 +755,7 @@
     if(isAnswered) return;
     isAnswered = true;
     wrongTotal++; playWrong();
-    resultArea.innerHTML = `<span style="color:#ef4444;">⏰ 时间到！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+    resultArea.innerHTML = `<span style="color:var(--wrong);">⏰ 时间到！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     completedCount++;
     renderSlots();
@@ -810,18 +825,43 @@
   function submitAnswer(){
     if(!currentWord || isAnswered) return;
     const len = currentWord.word.length;
-    if(Array.from({length:len}).some((_,i)=>!userInput[i])){ resultArea.innerHTML='<span style="color:#f59e0b;">请完成单词再提交</span>'; return; }
+    if(Array.from({length:len}).some((_,i)=>!userInput[i])){ resultArea.innerHTML='<span style="color:var(--warn);">请完成单词再提交</span>'; return; }
     clearInterval(timerInterval);
     isAnswered = true;
     const inputWord = Array.from({length:len},(_,i)=>userInput[i]).join('').toLowerCase();
     const correct = inputWord === currentWord.word.toLowerCase();
-    if(correct){ correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:#10b981;">✔️ 正确！</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
+    if(correct){ correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✔️ 正确！</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
     else {
       wrongTotal++; playWrong();
-      resultArea.innerHTML = `<span style="color:#ef4444;">❌ 错误！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+      resultArea.innerHTML = `<span style="color:var(--wrong);">❌ 错误！正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
       if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
     }
     completedCount++;
+    renderSlots();
+    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    speakWord(currentWord.word);
+    updateWrongBookUI(); updateStats(); incrementDaily(); saveState(); updateSidebar();
+    if(completedCount >= shuffledWords.length) showReport();
+  }
+
+  // 申请另一种方式的提示：听音模式显示中文释义，看中文模式朗读单词
+  function requestOtherHint(){
+    if(!currentWord) return;
+    if(currentMode==='audio') chineseDisplay.textContent = currentWord.meaningCN;
+    else speakWord(currentWord.word);
+  }
+
+  // 看答案：直接揭晓拼写，计入错题本
+  function showAnswer(){
+    if(!currentWord || isAnswered) return;
+    clearInterval(timerInterval);
+    isAnswered = true;
+    wrongTotal++;
+    userInput = currentWord.word.toLowerCase().split('');
+    resultArea.innerHTML = `<span style="color:var(--warn);">👀 已看答案：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
+    if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
+    completedCount++;
+    if(currentMode==='audio') chineseDisplay.textContent = currentWord.meaningCN;
     renderSlots();
     if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
     speakWord(currentWord.word);
@@ -910,7 +950,7 @@
       <p style="line-height:1.7;color:var(--text-secondary);">雅思 6487 词 / 托福 12172 词，由 ECDICT 考试标签与有道、新东方词书取并集而成，带音标、释义、例句。按 COCA 当代语料库词频排名分三档：<strong>高频·必背</strong>（≤5000，优先刷）、<strong>中频·进阶</strong>（≤15000）、<strong>低频·冲高</strong>（>15000，冲高分用）。切换考试或档位不会丢失错题本和生词本。</p>
 
       <h3 style="margin:14px 0 6px;">🎯 三种练习模式</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);"><strong>📖 看中文</strong>：根据中文释义拼写；<strong>🔊 听音</strong>：只听发音拼写（更接近听力考试）；<strong>🎲 随机</strong>：每题随机二选一。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);"><strong>📖 看中文</strong>：根据中文释义拼写；<strong>🔊 听音</strong>：只听发音拼写（更接近听力考试）；<strong>🎲 随机</strong>：每题随机二选一。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
 
       <h3 style="margin:14px 0 6px;">⌨️ 快捷键（全程不用鼠标）</h3>
       <table style="width:100%;line-height:2.2;border-collapse:collapse;">
@@ -918,11 +958,12 @@
         <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>🔊 重读单词</td></tr>
         <tr><td><kbd>Tab</kbd></td><td>⏭️ 跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
         <tr><td><kbd>,</kbd></td><td>📌 收入生词本</td><td><kbd>/</kbd></td><td>💡 开关首字母提示</td></tr>
-        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>输入中：移动光标改字母<br>其他时：上一词 / 下一词</td><td><kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>任何时候强制跳词<br>（⌘ / Shift / Alt 同效）</td></tr>
+        <tr><td><kbd>.</kbd></td><td>💬 换一种提示</td><td><kbd>;</kbd></td><td>👀 看答案（计入错题）</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>移动拼写光标改字母</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>上一词 / 下一词</td></tr>
         <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
       </table>
-      <p style="line-height:1.7;color:var(--text-secondary);">沉浸节奏示例：<kbd>Space</kbd> 听音 → 拼写 → <kbd>Enter</kbd> 判题 → 错了 <kbd>,</kbd> 收生词 → <kbd>Enter</kbd> 下一题；没记住的词 <kbd>←</kbd> 退回再拼一遍。</p>
-      <p style="line-height:1.7;color:var(--text-secondary);">改错字母：输入中按 <kbd>←</kbd> 把光标移到要改的位置，敲新字母直接覆写；<kbd>⌫</kbd> 清掉光标左边一格；输入到一半想跳词，按 <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 直接走。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);">沉浸节奏示例：<kbd>Space</kbd> 听音 → 拼写 → <kbd>Enter</kbd> 判题 → 错了 <kbd>,</kbd> 收生词 → <kbd>Enter</kbd> 下一题；没记住的词 <kbd>Ctrl</kbd>+<kbd>←</kbd> 退回再拼一遍。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);">改错字母：按 <kbd>←</kbd> 把光标移到要改的位置，敲新字母直接覆写；<kbd>⌫</kbd> 清掉光标左边一格；输入到一半想跳词，按 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 直接走。</p>
 
       <h3 style="margin:14px 0 6px;">📕 错题本 / 📗 生词本 / 复习</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">答错自动进错题本；<kbd>,</kbd> 或"📌 生词"手动收藏。点击底部"📚 复习错题+生词"只刷这些词。词条点击可发音，✕ 可移除。</p>
@@ -967,20 +1008,18 @@
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();
       const d = e.key==='ArrowLeft' ? -1 : 1;
-      // 带修饰键（Ctrl/⌘/Shift/Alt）：任何时候都强制跳词，输入到一半也能走
-      if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey){ navWord(d); return; }
-      const typed = userInput.filter(Boolean).length > (hintEnabled ? 1 : 0);
-      if(!isAnswered && typed){
-        // 输入中：移动光标，定位到要改的字母，直接敲新字母覆写
+      // Ctrl / ⌘ + 方向键：上一词 / 下一词
+      if(e.ctrlKey || e.metaKey){ navWord(d); return; }
+      // 不带修饰键：只移动拼写光标
+      if(!isAnswered){
         cursor = Math.min(Math.max(cursor + d, 0), currentWord.word.length);
         renderSlots();
-      } else {
-        // 未输入或已判题：浏览上一词 / 下一词
-        navWord(d);
       }
       return;
     }
     if(e.key===','){ e.preventDefault(); addNewWordBtn.click(); return; }
+    if(e.key==='.'){ e.preventDefault(); requestOtherHint(); return; }
+    if(e.key===';'){ e.preventDefault(); showAnswer(); return; }
     if(e.key==='/'){ e.preventDefault(); hintToggle.click(); return; }
     if(e.key==='1'||e.key==='2'||e.key==='3'){
       e.preventDefault();
@@ -994,6 +1033,8 @@
   });
 
   nextBtn.addEventListener('click', ()=>{ if(!isAnswered) submitAnswer(); else moveToNextWord(); });
+  document.getElementById('otherHintBtn').addEventListener('click', requestOtherHint);
+  document.getElementById('showAnswerBtn').addEventListener('click', showAnswer);
   skipBtn.addEventListener('click', skipWord);
   restartBtn.addEventListener('click', ()=>{ resetAndStart(); });
   repeatBtn.addEventListener('click', ()=>{ if(currentWord) speakWord(currentWord.word); });
