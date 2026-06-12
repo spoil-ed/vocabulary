@@ -400,6 +400,16 @@
       <option value="mid">中频 · 进阶</option>
       <option value="low">低频 · 冲高</option>
     </select>
+    <select id="cefrSelect" class="select-style">
+      <option value="all">全部等级</option>
+      <option value="A1">A1</option>
+      <option value="A2">A2</option>
+      <option value="B1">B1</option>
+      <option value="B2">B2</option>
+      <option value="C1">C1</option>
+      <option value="C2">C2</option>
+      <option value="unrated">未分级</option>
+    </select>
     <div class="mode-group" id="modeGroup">
       <button class="mode-btn" data-mode="chinese">看中文<kbd>1</kbd></button>
       <button class="mode-btn" data-mode="audio">听音<kbd>2</kbd></button>
@@ -472,7 +482,7 @@
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.8.0';
+  const APP_VERSION = 'v1.9.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -545,6 +555,7 @@
   // DOM
   const examSelect = document.getElementById('examSelect');
   const bandSelect = document.getElementById('bandSelect');
+  const cefrSelect = document.getElementById('cefrSelect');
   const progressFill = document.getElementById('progressFill');
   const progressText = document.getElementById('progressText');
   const correctCountEl = document.getElementById('correctCount');
@@ -582,10 +593,11 @@
       wrongBook = cur.wrong.map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
       newWordBook = cur.new.map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
       updateWrongBookUI(); updateNewWordBookUI();
-      applyBand(); startRun();
+      applyFilters(); startRun();
     });
   });
-  bandSelect.addEventListener('change', ()=>{ applyBand(); startRun(); });
+  bandSelect.addEventListener('change', ()=>{ applyFilters(); startRun(); });
+  cefrSelect.addEventListener('change', ()=>{ applyFilters(); startRun(); });
 
   // 模式
   document.querySelectorAll('.mode-btn').forEach(b=>b.addEventListener('click',function(){
@@ -630,7 +642,7 @@
   // ========== 存储与恢复 (优化版) ==========
   function saveState(){
     const state = {
-      exam: examSelect.value, band: bandSelect.value,
+      exam: examSelect.value, band: bandSelect.value, cefr: cefrSelect.value,
       globalMode,
       correctTotal, wrongTotal, completedCount,
       currentIndex,
@@ -652,6 +664,7 @@
       // 基础设置恢复
       examSelect.value = state.exam || 'ielts';
       bandSelect.value = state.band || 'all';
+      cefrSelect.value = state.cefr || 'all';
       globalMode = state.globalMode || 'random';
       hintEnabled = state.hintEnabled || false;
       timerEnabled = state.timerEnabled || false;
@@ -671,7 +684,7 @@
 
       // 加载数据并恢复进度
       return loadExam(examSelect.value).then(()=>{
-        applyBand();
+        applyFilters();
         correctTotal = state.correctTotal || 0;
         wrongTotal = state.wrongTotal || 0;
         completedCount = state.completedCount || 0;
@@ -727,15 +740,23 @@
     });
   }
 
-  function applyBand(){
-    const band = bandSelect.value;
-    currentVocabulary = band==='all' ? fullVocabulary : fullVocabulary.filter(w=>w.band===band);
+  function applyFilters(){
+    const band = bandSelect.value, cefr = cefrSelect.value;
+    currentVocabulary = fullVocabulary.filter(w=>
+      (band==='all' || w.band===band) &&
+      (cefr==='all' || (cefr==='unrated' ? !w.cefr : w.cefr===cefr)));
     const counts = {all: fullVocabulary.length, high:0, mid:0, low:0};
-    fullVocabulary.forEach(w=>{ counts[w.band]++; });
+    const cefrCounts = {A1:0, A2:0, B1:0, B2:0, C1:0, C2:0, unrated:0};
+    fullVocabulary.forEach(w=>{ counts[w.band]++; cefrCounts[w.cefr||'unrated']++; });
     bandSelect.querySelector('option[value="all"]').textContent = `全部词频（${counts.all}词）`;
     bandSelect.querySelector('option[value="high"]').textContent = `高频 · 必背（${counts.high}词）`;
     bandSelect.querySelector('option[value="mid"]').textContent = `中频 · 进阶（${counts.mid}词）`;
     bandSelect.querySelector('option[value="low"]').textContent = `低频 · 冲高（${counts.low}词）`;
+    cefrSelect.querySelector('option[value="all"]').textContent = `全部等级（${counts.all}词）`;
+    ['A1','A2','B1','B2','C1','C2'].forEach(lv=>{
+      cefrSelect.querySelector(`option[value="${lv}"]`).textContent = `${lv}（${cefrCounts[lv]}词）`;
+    });
+    cefrSelect.querySelector('option[value="unrated"]').textContent = `未分级（${cefrCounts.unrated}词）`;
   }
 
   // 切换考试/词频：重新洗牌计分，但保留错题本和生词本
@@ -1012,10 +1033,13 @@
       <h2>使用帮助 <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:400;">${APP_VERSION}</span></h2>
 
       <h3 style="margin:14px 0 6px;">快速开始</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);">顶部选择 <strong>考试</strong>（雅思 / 托福）和 <strong>词频档</strong>，根据中文释义或发音拼出单词，回车判题、再回车下一题。所有进度自动保存在浏览器里，关页面不丢。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);">顶部选择 <strong>考试</strong>（雅思 / 托福）、<strong>词频档</strong>和 <strong>CEFR 等级</strong>，根据中文释义或发音拼出单词，回车判题、再回车下一题。所有进度自动保存在浏览器里，关页面不丢。</p>
 
       <h3 style="margin:14px 0 6px;">词库与词频分档</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">雅思 6487 词 / 托福 12172 词，由 ECDICT 考试标签与有道、新东方词书取并集而成，带音标、释义、例句。按 COCA 当代语料库词频排名分三档：<strong>高频·必背</strong>（≤5000，优先刷）、<strong>中频·进阶</strong>（≤15000）、<strong>低频·冲高</strong>（>15000，冲高分用）。切换考试或档位不会丢失错题本和生词本。</p>
+
+      <h3 style="margin:14px 0 6px;">CEFR 等级筛选</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">每个词标注了欧洲共同语言参考框架等级 <strong>A1</strong>（入门）→ <strong>C2</strong>（精通），与词频档<strong>叠加筛选</strong>（如"高频 + B2"）。标注按权威性合并自 Oxford 5000（A1–C1）、CEFR-J 词表（A1–B2），其余由 Words-CEFR-Dataset 机器推导补充（含 C2，仅供参考）；约 9% 的生僻词无标注，归入<strong>未分级</strong>。</p>
 
       <h3 style="margin:14px 0 6px;">四种练习模式</h3>
       <p style="line-height:1.7;color:var(--text-secondary);"><strong>看中文</strong>：根据中文释义拼写；<strong>听音</strong>：只听发音拼写（更接近听力考试）；<strong>随机</strong>：每题随机二选一；<strong>学习</strong>：先完整展示拼写、释义、音标、例句并朗读，按 <kbd>Enter</kbd> 后隐藏拼写默写一遍（适合刷新词）。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
@@ -1041,7 +1065,10 @@
       <strong>提示</strong>：预填首字母；<strong>计时</strong>：限时作答，超时判错；<strong>每日目标</strong>：默认 50 词，"设置"可改，达标弹窗庆祝；<strong>侧边栏</strong>（右上角 ≡）：搜索全部词汇并跳转，✗ 错过 / ★ 生词 / ○ 未标记；<strong>◐</strong>：深色模式。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
 
       <h3 style="margin:14px 0 6px;">数据来源</h3>
-      <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">词表标注：ECDICT（开源英汉词典数据库）；例句与词根记忆：有道 / 新东方词书；词频：COCA 当代美国英语语料库排名。仅供个人学习使用。</p>
+      <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">词表标注：ECDICT（开源英汉词典数据库）；例句与词根记忆：有道 / 新东方词书；词频：COCA 当代美国英语语料库排名；CEFR 等级：Oxford 5000 / CEFR-J / Words-CEFR-Dataset。仅供个人学习使用。</p>
+
+      <h3 style="margin:14px 0 6px;">版本号说明</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">版本号格式为 <strong>架构更新 . 功能增加 . bug 修复</strong>：架构性重构升主版本，新功能升次版本，缺陷修复升修订号。</p>
 
       <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">知道了<kbd style="background:transparent;color:inherit;border-color:currentColor;opacity:0.7;">Esc</kbd></button></div>`;
     document.body.appendChild(modal);
@@ -1179,7 +1206,7 @@
   // 初始化：先尝试恢复状态，若无则加载第一章
   loadState().then((restored) => {
     if(!restored) {
-      loadExam(examSelect.value).then(()=>{ applyBand(); resetAndStart(); });
+      loadExam(examSelect.value).then(()=>{ applyFilters(); resetAndStart(); });
     }
     updateModeIndicator();
     updateGoalDisplay();
