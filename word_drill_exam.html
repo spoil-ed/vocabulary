@@ -384,6 +384,7 @@
   <div style="display:flex; justify-content:space-between; align-items:center;">
     <h1>托福/雅思刷词工具</h1>
     <div class="header-actions" style="display:flex; gap:2px;">
+      <button id="statsBtn" class="dark-toggle" title="学习统计">▤</button>
       <button id="helpBtn" class="dark-toggle" title="使用帮助 (?)">?</button>
       <button id="darkModeToggle" class="dark-toggle" title="切换深色模式">◐</button>
     </div>
@@ -454,9 +455,13 @@
     <span id="exampleEN"></span>
     <span class="cn" id="exampleCN"></span>
   </div>
+  <div class="example-box" id="rootBox" style="font-style:normal;">
+    <span style="color:var(--text-secondary);font-size:0.85rem;">词根助记：</span><span id="rootText"></span>
+  </div>
 
   <div class="actions">
     <button id="addNewWordBtn" title="加入生词本">生词<kbd>,</kbd></button>
+    <button id="masterBtn" title="熟词斩：标记已掌握，之后不再出现">斩<kbd>'</kbd></button>
     <button id="otherHintBtn" title="听音模式看中文 / 看中文模式听发音">换提示<kbd>.</kbd></button>
     <button id="showAnswerBtn" title="直接看答案（计入错题）">看答案<kbd>;</kbd></button>
     <button id="skipBtn">跳过<kbd>Tab</kbd></button>
@@ -477,12 +482,15 @@
       <button id="clearNewWordsBtn" style="margin-top:6px; font-size:0.8rem;">清空</button>
     </div>
   </div>
-  <button id="reviewBookBtn" class="primary" style="align-self:center;">复习错题 + 生词</button>
+  <div style="display:flex; gap:8px; align-self:center;">
+    <button id="reviewBookBtn" class="primary">复习错题 + 生词</button>
+    <button id="srsReviewBtn" class="primary">今日复习 (<span id="srsDueCount">0</span>)</button>
+  </div>
 </div>
 
 <script>
 (function() {
-  const APP_VERSION = 'v1.9.0';
+  const APP_VERSION = 'v2.0.0';
   document.getElementById('appVersion').textContent = APP_VERSION;
 
   // 音效
@@ -503,7 +511,15 @@
   let wrongBook=[], newWordBook=[];
   let currentExam = 'ielts';
   let bookStore = {}; // 各考试的错题本/生词本归档 {exam: {wrong:[ids], new:[ids]}}，两库 id 各自从 1 起，不能混存
-  let reviewMode = false;
+  let runType = 'normal'; // normal=按筛选刷词 | books=错题+生词复习 | srs=今日复习
+  const GROUP_SIZE = 20; // 小组关卡:每组词数,组末重测本组错词
+  let retryPhase = false, retryQueue = []; // 组末重测队列
+  let groupWrongIds = new Set(); // 本组首答答错的词
+  let lastAnswerCorrect = false;
+  const SRS_INTERVALS = [1, 2, 4, 7, 15, 30, 60]; // 间隔重复:第 n 次连续答对后的复习间隔(天)
+  let srsStore = {};      // {exam: {wordId: [level, dueDayNum]}}
+  let masteredStore = {}; // {exam: Set(wordId)} 熟词斩
+  let dailyLog = {};      // {'YYYY-MM-DD': [answered, correct]} 跨考试合计
   let startTime=0;
   let hintEnabled = false;
   let hintApplied = false; // 当前词是否真的预填了首字母
@@ -514,6 +530,8 @@
   let dailyCount = 0;
   let rewardDay = ''; // 达标庆祝当天只弹一次
   function localDateStr(){ const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); }
+  function dateKey(d){ return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); }
+  function localDayNum(){ const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset()*60000)/86400000); }
   let todayStr = localDateStr();
 
   // 语音
@@ -566,6 +584,7 @@
   const resultArea = document.getElementById('resultArea');
   const exampleBox = document.getElementById('exampleBox');
   const exampleEN = document.getElementById('exampleEN'), exampleCN = document.getElementById('exampleCN');
+  const rootBox = document.getElementById('rootBox'), rootText = document.getElementById('rootText');
   const nextBtn = document.getElementById('nextBtn'), skipBtn = document.getElementById('skipBtn');
   const repeatBtn = document.getElementById('repeatBtn');
   const addNewWordBtn = document.getElementById('addNewWordBtn');
@@ -583,6 +602,26 @@
   const sidebarToggleBtn = document.getElementById('sidebarToggle');
   const closeSidebarBtn = document.getElementById('closeSidebarBtn');
   const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+  // ========== 间隔重复(简化 SM-2)与熟词斩 ==========
+  // level = 连续答对次数;答对按间隔表排下次复习,答错清零、明天再来
+  function srsRecord(word, correct){
+    const tbl = srsStore[currentExam] || (srsStore[currentExam] = {});
+    const today = localDayNum();
+    if(correct){
+      const lvl = Math.min(((tbl[word.id]||[0])[0]) + 1, SRS_INTERVALS.length);
+      tbl[word.id] = [lvl, today + SRS_INTERVALS[lvl-1]];
+    } else {
+      tbl[word.id] = [0, today + 1];
+    }
+  }
+  function isMastered(id){ const s = masteredStore[currentExam]; return !!s && s.has(id); }
+  function dueWords(){
+    const tbl = srsStore[currentExam] || {};
+    const today = localDayNum();
+    return fullVocabulary.filter(w=>{ const e = tbl[w.id]; return e && e[1] <= today && !isMastered(w.id); });
+  }
+  function updateSrsButton(){ document.getElementById('srsDueCount').textContent = dueWords().length; }
 
   // 考试切换：错题本/生词本按考试归档（两库 id 重叠，不能跨考试解析）
   examSelect.addEventListener('change', ()=>{
@@ -620,7 +659,7 @@
       userInput = []; cursor = 0;
       hintApplied = hintEnabled && currentWord.word.length>0;
       if(hintApplied){ userInput = [currentWord.word[0].toLowerCase()]; cursor = 1; }
-      resultArea.textContent = ''; exampleBox.style.display = 'none';
+      resultArea.textContent = ''; exampleBox.style.display = 'none'; rootBox.style.display = 'none';
       renderSlots();
       if(timerEnabled) startTimer();
     }
@@ -649,7 +688,11 @@
       books: { ...bookStore, [currentExam]: { wrong: wrongBook.map(w=>w.id), new: newWordBook.map(w=>w.id) } },
       shuffledIds: shuffledWords.map(w=>w.id),
       answeredIds: [...answeredIds],
-      reviewMode,
+      runType,
+      retryPhase, retryIds: retryQueue.map(w=>w.id), groupWrongIds: [...groupWrongIds],
+      srs: srsStore,
+      mastered: Object.fromEntries(Object.entries(masteredStore).map(([k,v])=>[k,[...v]])),
+      dailyLog,
       hintEnabled, timerEnabled, timerDuration,
       dailyGoal, dailyCount, today: todayStr, rewardDay
     };
@@ -673,6 +716,10 @@
       todayStr = localDateStr();
       dailyCount = (state.today === todayStr) ? (state.dailyCount || 0) : 0;
       rewardDay = state.rewardDay || '';
+      srsStore = state.srs || {};
+      masteredStore = {};
+      Object.entries(state.mastered || {}).forEach(([k,v])=>{ masteredStore[k] = new Set(v); });
+      dailyLog = state.dailyLog || {};
 
       // UI 状态同步
       document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active', b.dataset.mode === globalMode));
@@ -696,12 +743,20 @@
         const curBooks = bookStore[currentExam] || { wrong: state.wrongBookIds || [], new: state.newWordBookIds || [] };
         wrongBook = (curBooks.wrong || []).map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
         newWordBook = (curBooks.new || []).map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
-        // 恢复复习模式词表
-        reviewMode = !!state.reviewMode;
-        if(reviewMode){
+        // 恢复运行类型与对应词表（兼容旧档 reviewMode 布尔值）
+        runType = state.runType || (state.reviewMode ? 'books' : 'normal');
+        if(runType === 'books'){
           const all = [...wrongBook, ...newWordBook.filter(w=>!wrongBook.some(wb=>wb.id===w.id))];
-          if(all.length) currentVocabulary = all; else reviewMode = false;
+          if(all.length) currentVocabulary = all; else runType = 'normal';
+        } else if(runType === 'srs'){
+          const m = new Map(fullVocabulary.map(w=>[w.id, w]));
+          const due = (state.shuffledIds || []).map(id=>m.get(id)).filter(Boolean);
+          if(due.length) currentVocabulary = due; else runType = 'normal';
         }
+        // 恢复组内重测进度
+        groupWrongIds = new Set(state.groupWrongIds || []);
+        retryQueue = (state.retryIds || []).map(id=>fullVocabulary.find(w=>w.id===id)).filter(Boolean);
+        retryPhase = !!state.retryPhase && retryQueue.length > 0;
         // 恢复打乱顺序
         if(state.shuffledIds && state.shuffledIds.length){
           const idMap = new Map(currentVocabulary.map(w=>[w.id, w]));
@@ -759,25 +814,25 @@
     cefrSelect.querySelector('option[value="unrated"]').textContent = `未分级（${cefrCounts.unrated}词）`;
   }
 
-  // 切换考试/词频：重新洗牌计分，但保留错题本和生词本
-  function startRun(){
-    reviewMode = false;
-    shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5);
+  // 开始一轮:type = normal(按筛选刷词) / books(错题+生词) / srs(今日复习);已斩词不进轮
+  function beginRun(type, vocab){
+    runType = type;
+    if(vocab) currentVocabulary = vocab;
+    retryPhase = false; retryQueue = []; groupWrongIds.clear();
+    shuffledWords = [...currentVocabulary].filter(w=>!isMastered(w.id)).sort(()=>Math.random()-0.5);
     currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
     updateSidebar();
     if(shuffledWords.length>0) loadNextWord();
     updateStats(); saveState();
   }
 
+  // 切换考试/词频：重新洗牌计分，但保留错题本和生词本
+  function startRun(){ beginRun('normal'); }
+
   function resetAndStart(){
-    reviewMode = false;
-    shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5);
-    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
     wrongBook=[]; newWordBook=[];
-    updateWrongBookUI(); updateNewWordBookUI(); updateSidebar();
-    if(shuffledWords.length>0) loadNextWord();
-    updateStats();
-    saveState();
+    updateWrongBookUI(); updateNewWordBookUI();
+    beginRun('normal');
   }
 
   function startTimer(){
@@ -795,27 +850,34 @@
   function handleTimeout(){
     if(isAnswered) return;
     isAnswered = true;
+    lastAnswerCorrect = false;
+    srsRecord(currentWord, false);
     const firstTime = !answeredIds.has(currentWord.id);
     if(firstTime) wrongTotal++;
     playWrong();
     resultArea.innerHTML = `<span style="color:var(--wrong);">时间到 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
-    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
+    groupWrongIds.add(currentWord.id);
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(false); }
     renderSlots();
-    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    showWordExtras();
     speakWord(currentWord.word);
     updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
-    if(completedCount >= shuffledWords.length) showReport();
   }
 
   function loadNextWord(){
     if(shuffledWords.length===0) return;
     clearInterval(timerInterval);
     if('speechSynthesis' in window) speechSynthesis.cancel(); // 停掉上一词残留朗读
-    currentIndex = currentIndex % shuffledWords.length;
-    currentWord = shuffledWords[currentIndex];
+    if(retryPhase && retryQueue.length){
+      currentWord = retryQueue[0];
+    } else {
+      retryPhase = false;
+      currentIndex = currentIndex % shuffledWords.length;
+      currentWord = shuffledWords[currentIndex];
+    }
     userInput = []; cursor = 0; isAnswered = false; studyPhase = false;
-    resultArea.textContent = ''; exampleBox.style.display = 'none';
+    resultArea.textContent = ''; exampleBox.style.display = 'none'; rootBox.style.display = 'none';
     startTime = Date.now();
     if(globalMode==='learn'){ presentStudy(); updateStats(); saveState(); return; }
     if(globalMode==='random') currentMode = Math.random()<0.5?'chinese':'audio';
@@ -838,8 +900,7 @@
     cursor = currentWord.word.length;
     hintApplied = false;
     resultArea.innerHTML = `<span style="color:var(--text-secondary);">${currentWord.phonetic||''} 记住后按 <strong>Enter</strong> 默写</span>`;
-    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
-    else exampleBox.style.display='none';
+    showWordExtras();
     renderSlots();
     clearInterval(timerInterval);
     speakWord(currentWord.word);
@@ -852,7 +913,7 @@
     hintApplied = hintEnabled && currentWord.word.length>0;
     if(hintApplied){ userInput = [currentWord.word[0].toLowerCase()]; cursor = 1; }
     resultArea.textContent = '';
-    exampleBox.style.display = 'none';
+    exampleBox.style.display = 'none'; rootBox.style.display = 'none';
     renderSlots();
     if(timerEnabled) startTimer();
     startTime = Date.now();
@@ -875,15 +936,29 @@
     letterSlots.innerHTML = html;
   }
 
+  // 判题后/学习展示阶段:例句 + 词根助记(默写阶段必须隐藏,词根拆解会泄露拼写)
+  function showWordExtras(){
+    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    else { exampleBox.style.display='none'; }
+    if(currentWord.root && currentWord.root.trim()){ rootText.textContent = currentWord.root.trim(); rootBox.style.display='block'; }
+    else { rootBox.style.display='none'; }
+  }
+
   function updateStats(){
     const total = shuffledWords.length;
-    progressText.textContent = `${completedCount}/${total}`;
+    let extra = '';
+    if(retryPhase) extra = ` · 重测${retryQueue.length}词`;
+    else if(total > GROUP_SIZE) extra = ` · 第${Math.min(Math.floor(currentIndex/GROUP_SIZE)+1, Math.ceil(total/GROUP_SIZE))}/${Math.ceil(total/GROUP_SIZE)}组`;
+    progressText.textContent = `${completedCount}/${total}${extra}`;
+    updateSrsButton();
     correctCountEl.textContent = correctTotal; wrongCountEl.textContent = wrongTotal;
     progressFill.style.width = `${total>0?Math.min(100,(completedCount/total)*100):0}%`;
   }
 
-  function incrementDaily(){
+  function incrementDaily(correct){
     dailyCount++;
+    const log = dailyLog[todayStr] || (dailyLog[todayStr] = [0, 0]);
+    log[0]++; if(correct) log[1]++;
     if(dailyCount >= dailyGoal && rewardDay !== todayStr){ rewardDay = todayStr; showReward(); }
     updateGoalDisplay(); saveState();
   }
@@ -907,18 +982,20 @@
     const firstTime = !answeredIds.has(currentWord.id);
     const inputWord = Array.from({length:len},(_,i)=>userInput[i]).join('').toLowerCase();
     const correct = inputWord === currentWord.word.toLowerCase();
+    lastAnswerCorrect = correct;
+    srsRecord(currentWord, correct);
     if(correct){ if(firstTime) correctTotal++; playCorrect(); resultArea.innerHTML=`<span style="color:var(--correct);">✓ 正确</span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`; }
     else {
       if(firstTime) wrongTotal++; playWrong();
       resultArea.innerHTML = `<span style="color:var(--wrong);">✗ 错误 · 正确单词：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
       if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
+      groupWrongIds.add(currentWord.id);
     }
-    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(correct); }
     renderSlots();
-    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    showWordExtras();
     speakWord(currentWord.word);
     updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
-    if(completedCount >= shuffledWords.length) showReport();
   }
 
   // 申请另一种方式的提示：听音模式显示中文释义，看中文模式朗读单词
@@ -933,25 +1010,28 @@
     if(!currentWord || isAnswered || studyPhase) return;
     clearInterval(timerInterval);
     isAnswered = true;
+    lastAnswerCorrect = false;
+    srsRecord(currentWord, false);
     const firstTime = !answeredIds.has(currentWord.id);
     if(firstTime) wrongTotal++;
     userInput = currentWord.word.toLowerCase().split('');
     resultArea.innerHTML = `<span style="color:var(--warn);">已看答案：<strong>${currentWord.word}</strong></span> <span style="color:var(--text-secondary);">${currentWord.phonetic||''}</span>`;
     if(!wrongBook.some(w=>w.id===currentWord.id)) wrongBook.push(currentWord);
-    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(); }
+    groupWrongIds.add(currentWord.id);
+    if(firstTime){ answeredIds.add(currentWord.id); completedCount++; incrementDaily(false); }
     if(currentMode==='audio') chineseDisplay.textContent = currentWord.meaningCN;
     renderSlots();
-    if(currentWord.exampleEN){ exampleEN.textContent=`“${currentWord.exampleEN}”`; exampleCN.textContent=currentWord.exampleCN||''; exampleBox.style.display='block'; }
+    showWordExtras();
     speakWord(currentWord.word);
     updateWrongBookUI(); updateStats(); saveState(); updateSidebar();
-    if(completedCount >= shuffledWords.length) showReport();
   }
 
   // 走到列表末尾：重新洗牌。只有本轮真正刷完才清零计分；中途跳过导致的回卷继续当前轮
   function wrapRound(){
     const finished = completedCount >= shuffledWords.length;
-    shuffledWords = [...currentVocabulary].sort(()=>Math.random()-0.5);
+    shuffledWords = [...currentVocabulary].filter(w=>!isMastered(w.id)).sort(()=>Math.random()-0.5);
     currentIndex = 0;
+    retryPhase = false; retryQueue = []; groupWrongIds.clear();
     if(finished){
       completedCount=0; answeredIds.clear(); correctTotal=0; wrongTotal=0;
     }
@@ -959,24 +1039,96 @@
 
   function moveToNextWord(){
     if(!isAnswered) return;
+    if(retryPhase){
+      // 重测:答对出队,答错排队尾
+      const w = retryQueue.shift();
+      if(!lastAnswerCorrect) retryQueue.push(w);
+      if(retryQueue.length === 0){ retryPhase = false; finishGroup(); return; }
+      loadNextWord(); return;
+    }
     currentIndex++;
-    if(currentIndex >= shuffledWords.length) wrapRound();
-    loadNextWord();
+    checkBoundary();
+  }
+
+  // 组边界:每 GROUP_SIZE 词或到轮尾,先重测本组错词,再小结/报告
+  function checkBoundary(){
+    if(currentIndex < shuffledWords.length && currentIndex % GROUP_SIZE !== 0){ loadNextWord(); return; }
+    if(groupWrongIds.size){
+      retryQueue = [...groupWrongIds].map(id=>currentVocabulary.find(w=>w.id===id)).filter(Boolean).sort(()=>Math.random()-0.5);
+      if(retryQueue.length){ retryPhase = true; loadNextWord(); return; }
+    }
+    finishGroup();
+  }
+
+  function finishGroup(){
+    const wrongs = [...groupWrongIds]; groupWrongIds.clear();
+    saveState();
+    if(currentIndex >= shuffledWords.length){
+      if(completedCount >= shuffledWords.length){ showReport(); return; } // 关闭后 wrapRound+继续
+      wrapRound(); loadNextWord(); return; // 有跳过的词,静默续轮
+    }
+    showGroupSummary(wrongs);
+  }
+
+  function showGroupSummary(wrongIds){
+    const totalGroups = Math.ceil(shuffledWords.length / GROUP_SIZE);
+    const g = Math.min(Math.ceil(currentIndex / GROUP_SIZE), totalGroups);
+    const words = wrongIds.map(id=>currentVocabulary.find(w=>w.id===id)).filter(Boolean);
+    const modal = document.createElement('div'); modal.className='modal'; modal.dataset.continue='next';
+    const body = words.length
+      ? `<p style="margin:10px 0;">本组答错 <strong>${words.length}</strong> 词，已重测巩固：</p><div class="book-list" style="margin-bottom:4px;">${words.map(w=>`<span class="word-chip">${w.word}</span>`).join('')}</div>`
+      : `<p style="margin:10px 0;">全对，漂亮！</p>`;
+    modal.innerHTML = `<div class="modal-content"><h2>第 ${g}/${totalGroups} 组完成</h2>${body}<button class="primary" style="margin-top:10px;" data-close>继续<kbd style="background:transparent;color:inherit;border-color:currentColor;opacity:0.7;">Enter</kbd></button></div>`;
+    document.body.appendChild(modal);
+    modal.querySelector('[data-close]').addEventListener('click', ()=>closeModalContinue(modal));
+  }
+
+  // 统一的弹窗关闭:组小结关闭后继续下一词,总报告关闭后开新轮
+  function closeModalContinue(modal){
+    const c = modal.dataset.continue;
+    modal.remove();
+    if(c === 'next') loadNextWord();
+    else if(c === 'wrap'){ wrapRound(); loadNextWord(); }
   }
 
   function skipWord(){
     if(!currentWord) return;
+    if(retryPhase){ retryQueue.push(retryQueue.shift()); loadNextWord(); return; }
     currentIndex++;
-    if(currentIndex >= shuffledWords.length) wrapRound();
-    loadNextWord();
+    checkBoundary();
   }
 
-  // 左右自由浏览：回看上一词 / 前进下一词，首尾循环，不打乱顺序
+  // 左右自由浏览：回看上一词 / 前进下一词，首尾循环，不打乱顺序（重测阶段不可用）
   function navWord(delta){
-    if(shuffledWords.length===0) return;
+    if(shuffledWords.length===0 || retryPhase) return;
     currentIndex = (currentIndex + delta + shuffledWords.length) % shuffledWords.length;
     loadNextWord();
   }
+
+  // 熟词斩:标记已掌握,移出本轮与所有后续轮次、删除复习调度;侧边栏可恢复
+  function masterCurrentWord(){
+    if(!currentWord) return;
+    const id = currentWord.id;
+    const set = masteredStore[currentExam] || (masteredStore[currentExam] = new Set());
+    set.add(id);
+    const tbl = srsStore[currentExam]; if(tbl) delete tbl[id];
+    groupWrongIds.delete(id);
+    retryQueue = retryQueue.filter(w=>w.id!==id);
+    shuffledWords = shuffledWords.filter(w=>w.id!==id);
+    updateSidebar();
+    if(retryPhase && retryQueue.length===0){ retryPhase = false; finishGroup(); return; }
+    if(shuffledWords.length===0){
+      currentWord = null;
+      chineseDisplay.textContent = '当前筛选下的词已全部斩完';
+      letterSlots.innerHTML = ''; resultArea.textContent = '';
+      exampleBox.style.display = 'none'; rootBox.style.display = 'none';
+      clearInterval(timerInterval);
+      updateStats(); saveState(); return;
+    }
+    if(!retryPhase && currentIndex >= shuffledWords.length) currentIndex = 0;
+    loadNextWord();
+  }
+  document.getElementById('masterBtn').addEventListener('click', masterCurrentWord);
 
   addNewWordBtn.addEventListener('click', ()=>{
     if(!currentWord) return;
@@ -997,22 +1149,27 @@
   }
 
   document.getElementById('reviewBookBtn').addEventListener('click', ()=>{
-    const all = [...wrongBook, ...newWordBook.filter(w=>!wrongBook.some(wb=>wb.id===w.id))];
+    const all = [...wrongBook, ...newWordBook.filter(w=>!wrongBook.some(wb=>wb.id===w.id))].filter(w=>!isMastered(w.id));
     if(all.length===0){ alert('错题本和生词本均为空'); return; }
-    reviewMode = true;
-    currentVocabulary = all; shuffledWords = [...all].sort(()=>Math.random()-0.5);
-    currentIndex=0; correctTotal=0; wrongTotal=0; completedCount=0; answeredIds.clear();
-    updateStats(); loadNextWord(); alert('已进入错题+生词复习模式（切换词频/考试可退出）');
+    beginRun('books', all);
+    alert('已进入错题+生词复习模式（切换词频/考试可退出）');
+  });
+
+  document.getElementById('srsReviewBtn').addEventListener('click', ()=>{
+    const due = dueWords();
+    if(due.length===0){ alert('今日没有到期需要复习的词，继续刷新词吧'); return; }
+    beginRun('srs', due);
+    alert(`已进入今日复习：${due.length} 个到期词（切换词频/考试可退出）`);
   });
 
   function showReport(){
     const total = shuffledWords.length;
     const accuracy = total ? Math.round((correctTotal/total)*100) : 0;
     const weakWords = wrongBook.map(w=>w.word).join(', ') || '无';
-    const modal = document.createElement('div'); modal.className='modal';
+    const modal = document.createElement('div'); modal.className='modal'; modal.dataset.continue='wrap';
     modal.innerHTML = `<div class="modal-content"><h2>学习报告</h2><p>总词数：<strong>${total}</strong></p><p>正确率：<strong>${accuracy}%</strong></p><p>薄弱词：<strong>${weakWords}</strong></p><button id="closeReportBtn" class="primary" style="margin-top:10px;">关闭</button></div>`;
     document.body.appendChild(modal);
-    document.getElementById('closeReportBtn').addEventListener('click', ()=>modal.remove());
+    document.getElementById('closeReportBtn').addEventListener('click', ()=>closeModalContinue(modal));
   }
 
   setGoalBtn.addEventListener('click', ()=>{
@@ -1025,6 +1182,55 @@
     localStorage.setItem('darkMode', document.body.classList.contains('dark'));
   });
   if(localStorage.getItem('darkMode')==='true') document.body.classList.add('dark');
+
+  // 学习统计:连续打卡、12 周热力图、近 14 天正确率
+  function showStats(){
+    const masteredCount = (masteredStore[currentExam] || new Set()).size;
+    const activeDays = Object.keys(dailyLog).filter(k=>dailyLog[k][0]>0);
+    const totalWords = activeDays.reduce((s,k)=>s+dailyLog[k][0], 0);
+    let streak = 0; const d = new Date();
+    if(!(dailyLog[dateKey(d)] && dailyLog[dateKey(d)][0]>0)) d.setDate(d.getDate()-1); // 今天还没学,从昨天起算
+    while(dailyLog[dateKey(d)] && dailyLog[dateKey(d)][0]>0){ streak++; d.setDate(d.getDate()-1); }
+
+    // 12 周热力图:列=周(旧→新),行=周一→周日,深浅按当日量/每日目标
+    const endDow = (new Date().getDay()+6)%7;
+    let hm = '';
+    for(let c=0; c<12; c++){
+      for(let r=0; r<7; r++){
+        const off = (11-c)*7 + (endDow - r);
+        if(off < 0){ hm += '<span style="width:11px;height:11px;"></span>'; continue; }
+        const cd = new Date(); cd.setDate(cd.getDate()-off);
+        const k = dateKey(cd); const n = (dailyLog[k]||[0])[0];
+        const ratio = n/dailyGoal;
+        const op = n===0 ? 0 : ratio>=1 ? 1 : ratio>=0.5 ? 0.7 : ratio>=0.25 ? 0.45 : 0.22;
+        const bg = n===0 ? 'background:var(--accent-light);border:1px solid var(--border);' : `background:var(--accent);opacity:${op};`;
+        hm += `<span title="${k}：${n} 词" style="width:11px;height:11px;border-radius:2px;box-sizing:border-box;${bg}"></span>`;
+      }
+    }
+
+    // 近 14 天正确率柱状
+    let bars = '';
+    for(let i=13; i>=0; i--){
+      const cd = new Date(); cd.setDate(cd.getDate()-i);
+      const v = dailyLog[dateKey(cd)];
+      const learned = v && v[0]>0;
+      const acc = learned ? Math.round(v[1]/v[0]*100) : 0;
+      const h = learned ? Math.max(4, acc*0.4) : 2;
+      bars += `<div title="${dateKey(cd)}：${learned ? acc+'%（'+v[0]+'词）' : '未学习'}" style="width:14px;height:${h}px;background:${learned?'var(--accent)':'var(--border)'};border-radius:2px;align-self:flex-end;flex-shrink:0;"></div>`;
+    }
+
+    const modal = document.createElement('div'); modal.className='modal';
+    modal.innerHTML = `<div class="modal-content" style="max-width:420px;">
+      <h2>学习统计</h2>
+      <p style="margin:10px 0;line-height:1.8;">连续打卡 <strong>${streak}</strong> 天 · 累计学习 <strong>${activeDays.length}</strong> 天 · 共 <strong>${totalWords}</strong> 词次<br>当前考试已斩 <strong>${masteredCount}</strong> 词 · 待复习 <strong>${dueWords().length}</strong> 词</p>
+      <h3 style="margin:12px 0 6px;font-size:0.9rem;">近 12 周打卡（深浅 = 当日词数 / 每日目标）</h3>
+      <div style="display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;gap:2px;justify-content:start;">${hm}</div>
+      <h3 style="margin:12px 0 6px;font-size:0.9rem;">近 14 天正确率</h3>
+      <div style="display:flex;gap:3px;height:44px;align-items:flex-end;">${bars}</div>
+      <button class="primary" style="margin-top:14px;" onclick="this.closest('.modal').remove()">关闭<kbd style="background:transparent;color:inherit;border-color:currentColor;opacity:0.7;">Esc</kbd></button></div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('statsBtn').addEventListener('click', showStats);
 
   // 使用帮助（标题栏 ? 或按 ? 打开）
   function showHelp(){
@@ -1041,6 +1247,15 @@
       <h3 style="margin:14px 0 6px;">CEFR 等级筛选</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">每个词标注了欧洲共同语言参考框架等级 <strong>A1</strong>（入门）→ <strong>C2</strong>（精通），与词频档<strong>叠加筛选</strong>（如"高频 + B2"）。标注按权威性合并自 Oxford 5000（A1–C1）、CEFR-J 词表（A1–B2），其余由 Words-CEFR-Dataset 机器推导补充（含 C2，仅供参考）；约 9% 的生僻词无标注，归入<strong>未分级</strong>。</p>
 
+      <h3 style="margin:14px 0 6px;">关卡与组末重测</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">一轮按 <strong>20 词一组</strong>推进，组内答错的词在组末<strong>立即重测</strong>（答对过关、答错排队尾），全对后弹出组小结进入下一组。重测不重复计分。整轮刷完出学习报告。</p>
+
+      <h3 style="margin:14px 0 6px;">记忆曲线与今日复习</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">每个练过的词都按<strong>间隔重复</strong>自动排期：连续答对，复习间隔依次为 1 → 2 → 4 → 7 → 15 → 30 → 60 天；答错则清零、明天再来。底部<strong>「今日复习」</strong>显示当前考试到期词数，点击只刷到期词（无视词频/等级筛选），这是每天最该先做的事。</p>
+
+      <h3 style="margin:14px 0 6px;">熟词斩</h3>
+      <p style="line-height:1.7;color:var(--text-secondary);">很熟的词按 <kbd>'</kbd> 或「斩」按钮标记已掌握：立即移出本轮，之后不再出现、也不进复习队列。误斩可在侧边栏（≡）点击带 ⚔ 标记的词恢复。</p>
+
       <h3 style="margin:14px 0 6px;">四种练习模式</h3>
       <p style="line-height:1.7;color:var(--text-secondary);"><strong>看中文</strong>：根据中文释义拼写；<strong>听音</strong>：只听发音拼写（更接近听力考试）；<strong>随机</strong>：每题随机二选一；<strong>学习</strong>：先完整展示拼写、释义、音标、例句并朗读，按 <kbd>Enter</kbd> 后隐藏拼写默写一遍（适合刷新词）。切换模式对当前词立即生效，提示随之刷新。拼不出来时可按 <kbd>.</kbd> 换一种提示（听音模式看中文、看中文模式听发音），或按 <kbd>;</kbd> 直接看答案（计入错题本）。</p>
 
@@ -1050,6 +1265,7 @@
         <tr><td><kbd>Enter</kbd></td><td>提交 → 下一题</td><td><kbd>Space</kbd></td><td>重读单词</td></tr>
         <tr><td><kbd>Tab</kbd></td><td>跳过本题</td><td><kbd>Esc</kbd></td><td>清空输入 / 关弹层</td></tr>
         <tr><td><kbd>,</kbd></td><td>收入生词本</td><td><kbd>/</kbd></td><td>开关首字母提示</td></tr>
+        <tr><td><kbd>'</kbd></td><td>熟词斩（已掌握）</td><td></td><td></td></tr>
         <tr><td><kbd>.</kbd></td><td>换一种提示</td><td><kbd>;</kbd></td><td>看答案（计入错题）</td></tr>
         <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>移动拼写光标改字母</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>←</kbd>/<kbd>→</kbd></td><td>上一词 / 下一词</td></tr>
         <tr><td><kbd>?</kbd></td><td>本帮助</td><td></td><td></td></tr>
@@ -1062,7 +1278,7 @@
 
       <h3 style="margin:14px 0 6px;">其他功能</h3>
       <p style="line-height:1.7;color:var(--text-secondary);">
-      <strong>提示</strong>：预填首字母；<strong>计时</strong>：限时作答，超时判错；<strong>每日目标</strong>：默认 50 词，"设置"可改，达标弹窗庆祝；<strong>侧边栏</strong>（右上角 ≡）：搜索全部词汇并跳转，✗ 错过 / ★ 生词 / ○ 未标记；<strong>◐</strong>：深色模式。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
+      <strong>提示</strong>：预填首字母；<strong>计时</strong>：限时作答，超时判错；<strong>每日目标</strong>：默认 50 词，"设置"可改，达标弹窗庆祝；<strong>侧边栏</strong>（右上角 ≡）：搜索全部词汇并跳转，⚔ 已斩 / ✗ 错过 / ★ 生词 / ○ 未标记；<strong>▤</strong>：学习统计（连续打卡、12 周热力图、近 14 天正确率）；<strong>◐</strong>：深色模式。判题后会展示<strong>词根助记</strong>拆解（如有数据）。刷完一轮自动弹出学习报告（正确率 + 薄弱词）。</p>
 
       <h3 style="margin:14px 0 6px;">数据来源</h3>
       <p style="line-height:1.7;color:var(--text-secondary);font-size:0.85rem;">词表标注：ECDICT（开源英汉词典数据库）；例句与词根记忆：有道 / 新东方词书；词频：COCA 当代美国英语语料库排名；CEFR 等级：Oxford 5000 / CEFR-J / Words-CEFR-Dataset。仅供个人学习使用。</p>
@@ -1084,7 +1300,7 @@
     }
     // 有弹窗时：Enter / Esc 关闭，其余按键不穿透
     const modal = document.querySelector('.modal');
-    if(modal){ if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); modal.remove(); } return; }
+    if(modal){ if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); closeModalContinue(modal); } return; }
     if(e.key==='?'){ e.preventDefault(); showHelp(); return; }
     if(e.key==='Escape'){
       e.preventDefault();
@@ -1115,6 +1331,7 @@
     if(e.key===' '){ e.preventDefault(); speakWord(currentWord.word); return; }
     if(e.key==='Tab'){ if(e.shiftKey) return; e.preventDefault(); skipWord(); return; }
     if(e.key===','){ e.preventDefault(); addNewWordBtn.click(); return; }
+    if(e.key==="'"){ e.preventDefault(); masterCurrentWord(); return; }
     if(e.key==='.'){ e.preventDefault(); requestOtherHint(); return; }
     if(e.key===';'){ e.preventDefault(); showAnswer(); return; }
     if(e.key==='/'){ e.preventDefault(); hintToggle.click(); return; }
@@ -1175,7 +1392,8 @@
     const overflow = filtered.length > 500 ? `<div style="text-align:center;color:var(--text-secondary);padding:8px;font-size:0.8rem;">仅显示前 500 条（共 ${filtered.length} 条），请用搜索缩小范围</div>` : '';
     sidebarList.innerHTML = overflow + filtered.slice(0, 500).map(w => {
       let statusIcon = '';
-      if(wrongBook.some(wb=>wb.id===w.id)) statusIcon = '<span class="status-icon" style="color:var(--wrong);">✗</span>';
+      if(isMastered(w.id)) statusIcon = '<span class="status-icon" title="已斩(点击恢复)" style="color:var(--text-secondary);">⚔</span>';
+      else if(wrongBook.some(wb=>wb.id===w.id)) statusIcon = '<span class="status-icon" style="color:var(--wrong);">✗</span>';
       else if(newWordBook.some(nw=>nw.id===w.id)) statusIcon = '<span class="status-icon" style="color:var(--warn);">★</span>';
       else statusIcon = '<span class="status-icon" style="color:var(--correct);">○</span>';
       return `<div class="sidebar-item" data-id="${w.id}">
@@ -1187,12 +1405,20 @@
     document.querySelectorAll('.sidebar-item').forEach(item => {
       item.addEventListener('click', function(){
         const wordId = parseInt(this.dataset.id);
+        if(isMastered(wordId)){
+          if(confirm('该词已斩（已掌握）。恢复它吗？恢复后从下一轮重新出现。')){
+            masteredStore[currentExam].delete(wordId);
+            saveState(); updateSidebar();
+          }
+          return;
+        }
         jumpToWord(wordId);
       });
     });
   }
 
   function jumpToWord(wordId){
+    if(retryPhase){ closeSidebar(); return; } // 重测阶段不允许跳词
     const targetWord = currentVocabulary.find(w => w.id === wordId);
     if(!targetWord) return;
     let idx = shuffledWords.findIndex(w => w.id === wordId);
